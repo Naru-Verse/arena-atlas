@@ -470,6 +470,15 @@ details.disclosure summary::-webkit-details-marker{display:none}
 .df-builder summary {cursor:pointer;font-size:.87rem;color:var(--paper);font-weight:600}
 .df-help summary {color:var(--muted);display:list-item}
 .df-help>div {margin:8px 0 0;padding-left:13px;border-left:2px solid var(--line);display:grid;gap:5px;max-width:850px}
+.df-help ol {margin:0;padding-left:1.3rem}
+.df-help li+li {margin-top:5px}
+.df-import-recovery {display:flex;flex-wrap:wrap;gap:8px 15px;align-items:center;margin-top:8px}
+.df-import-form>.df-region {display:inline-flex;align-items:center;justify-self:start;gap:8px;margin:2px 0;color:var(--muted);font-size:.8rem}
+.df-import-form .df-region select {padding:3px 7px;font-size:.81rem}
+.df-summary-note {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;border-left:2px solid var(--lilac);background:#302c39;margin:0 20px 14px;padding:8px 12px;border-radius:4px;font-size:.84rem}
+.df-summary-note>div {flex:1 1 270px}
+.df-summary-note p {margin:3px 0 0;color:var(--muted)}
+.df-file-field:focus-within>label {outline:2px solid var(--lilac);outline-offset:3px}
 .df-builder .df-error,.df-builder .df-partial,.df-builder .df-notice,.df-progress {padding:8px 12px;border-radius:4px;margin:10px 0 0;border-left:2px solid var(--coral);background:#352925;color:#ffd2c6;font-size:.86rem}
 .df-builder .df-notice {margin:0 22px 15px;background:#24332f;color:#c1e9d8;border-color:var(--teal)}
 .df-progress {display:flex;gap:12px;align-items:center;justify-content:space-between;border-color:var(--lilac);background:#302c39;color:var(--paper)}
@@ -538,6 +547,18 @@ details.disclosure summary::-webkit-details-marker{display:none}
 .df-method ul {padding-left:17px;margin:0 0 7px}
 .df-method li+li {margin-top:3px}
 .df-results-grid:has(>.df-team:only-child) .df-lineup {max-width:670px}
+.df-slots-detail {border-top:1px solid var(--line);grid-column:1/-1}
+.df-slots-detail summary {padding:11px 16px}
+.df-slots-detail[open] summary {color:var(--lilac)}
+.df-slots-detail>div {padding:0 12px 12px}
+.df-slots-table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:.81rem;line-height:1.3}
+.df-slots-table th,.df-slots-table td {padding:6px 4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.df-slots-table th:first-child {width:30%}
+.df-slots-table th:nth-child(2) {width:19%}
+.df-slots-table th:nth-child(3) {width:21%}
+.df-slots-table thead th,.df-slots-table small {color:var(--muted);font-weight:500}
+.df-slots-table small {display:block;font-size:.72rem}
+.df-slots-detail p {margin:8px 4px 0;font-size:.8rem;color:var(--muted)}
 @media(min-width:950px) {
   .df-results-grid:has(>.df-team:only-child) .df-team {display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.5fr);column-gap:12px}
   .df-results-grid:has(>.df-team:only-child) .df-team-head {display:block;padding:24px 12px 12px 22px}
@@ -605,6 +626,8 @@ details.disclosure summary::-webkit-details-marker{display:none}
 .df-roster-actions .df-clear {margin:0}
 
 </style>
+
+
 
 
 
@@ -1420,9 +1443,12 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
           const description = normalize(label(line.name));
           const type = normalize(line.value?.type);
           // Explicit descriptions prevent charge damage or energy from being mistaken for speed.
-          if (!description.includes('chargespeed') && !['statchargespeed','chargespeed','incchargespeed'].includes(type)) continue;
+          if (!description.includes('chargespeed') && !['statchargespeed','chargespeed','incchargespeed','statchargetime'].includes(type)) continue;
           if (line.value?.unit !== '%') return null;
-          const percentage = numeric(line.value.value, 0, 100, false);
+          // ShiftyPad represents faster charging as a negative change in charge time.
+          const value = line.value.value;
+          const percentage = type === 'statchargetime' && typeof value === 'number'
+            ? numeric(-value, 0, 100, false) : numeric(value, 0, 100, false);
           if (percentage === null) return null;
           total += percentage;
         }
@@ -1444,7 +1470,8 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     const cube = knownCube(row.cube), equippedCube = knownCube(row.equippedCube);
     const fields = {id:row.id, cp, cpSource:cp === null ? null : row.cpSource === 'arena' ? 'arena' : 'general',
       level:numeric(row.level,1,9999), skills:normalizedSkills(row.skills,{}), cube,
-      cubeLevel:cube ? numeric(row.cubeLevel,1,99) : null, equippedCube,
+      cubeLevel:cube ? numeric(row.cubeLevel,1,99) : null,
+      arenaCubeEmpty:!cube && row.arenaCubeEmpty === true ? true : null, equippedCube,
       equippedCubeLevel:equippedCube ? numeric(row.equippedCubeLevel,1,99) : null,
       favoritePhase:numeric(row.favoritePhase,1,3), chargeSpeed:numeric(row.chargeSpeed,0,100,false)};
     return Object.fromEntries(Object.entries(fields).filter(([,v]) => v !== null));
@@ -1565,6 +1592,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       if (cpSource === 'general') generalCP++;
       const result = {id:unit.id, sourceName:unit.name, cp:arenaCP ?? otherCP, cpSource,level:numeric(row.level,1,9999),skills:normalizedSkills(row.skills, row),
         cube:cubeName(arena),cubeLevel:numeric(arena?.level ?? row.arenaCubeLevel ?? (!sourceSpecific ? row.cubeLevel : null),1,99),
+        arenaCubeEmpty:!arena && (row.arenaCubeEmpty === true || (source.source === 'api' && arenaCP !== null && row.arenaCube === null)),
         equippedCube:cubeName(equipped), equippedCubeLevel:numeric(equipped?.level ?? row.equippedCubeLevel,1,99), favoritePhase:phase,chargeSpeed:chargePercent(row,source.source)};
       if (resolved.has(base)) {
         duplicates++;
@@ -1583,7 +1611,476 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     const formats = {atlas:'Arena Atlas roster · v1',lab:'NIKKE Lab · ShiftyPad v3',api:'BlaBlaLink · NIKKE API',photos:'NIKKE Photos · ShiftyPad',csv:'CSV roster',names:'Name list',custom:'JSON roster'};
     return {rows:[...resolved.values()],unmatched,warnings,format:formats[source.source],inputCount:source.list.length};
   }
-  window.ArenaAccountImport = Object.freeze({parse,serialize});
+  window.ArenaAccountImport = Object.freeze({parse,serialize,cubeNames:Object.freeze(cubeNames.slice())});
+})();
+
+</script><script>
+/* Public game metadata. Refresh the generated tables with scripts/update-account-lookups.py. */
+(() => {
+  'use strict';
+
+  // BEGIN PUBLIC CATALOG
+  // nikke-api public game release, synchronized 2026-11-24.
+  const characterRows = [
+    [1007,204001,40,"D"],
+    [1010,110001,100,"Laplace"],
+    [1012,328201,282,"Sakura"],
+    [1013,230001,300,"Soldier EG"],
+    [1014,230101,301,"Soldier FA"],
+    [1015,130201,302,"Product 08"],
+    [1016,130301,303,"Product 12"],
+    [1017,330401,304,"iDoll Flower"],
+    [1018,330501,305,"iDoll Ocean"],
+    [1019,129001,290,"Mana"],
+    [1020,111101,111,"Jackal"],
+    [1021,328101,281,"Moran"],
+    [1022,311201,112,"Viper"],
+    [1023,330801,308,"iDoll Sun"],
+    [1024,130701,307,"Product 23"],
+    [1025,230601,306,"Soldier OW"],
+    [3001,201001,10,"Rapi"],
+    [3002,201101,11,"Neon"],
+    [3003,202001,20,"Delta"],
+    [3004,324001,240,"Rumani"],
+    [3005,301201,12,"Anis"],
+    [3006,116101,161,"Mihara"],
+    [3007,306001,60,"Belorta"],
+    [3008,306101,61,"Mica"],
+    [3009,112001,120,"N102"],
+    [3010,129101,291,"Ether"],
+    [3011,319301,193,"Neve"],
+    [3012,580201,802,"Himeno"],
+    [3013,582201,822,"Ram"],
+    [3014,583301,833,"Misato"],
+    [3015,583601,836,"Sakura"],
+    [3016,585201,852,"Lily"],
+    [3017,584201,842,"Claire"],
+    [3018,586201,862,"Kurumi"],
+    [3019,587201,872,"Aigis"],
+    [5001,110201,102,"Maxwell"],
+    [5002,314001,140,"Sugar"],
+    [5003,321001,210,"Exia"],
+    [5004,319101,191,"Alice"],
+    [5005,209001,90,"Emma"],
+    [5006,116001,160,"Yuni"],
+    [5007,217001,170,"Privaty"],
+    [5008,327001,270,"Blanc"],
+    [5009,327101,271,"Noir"],
+    [5010,314201,142,"Frima"],
+    [5011,108201,82,"Liter"],
+    [5012,422001,220,"Snow White"],
+    [5013,423101,231,"Isabel"],
+    [5014,115001,150,"Julia"],
+    [5015,202201,22,"Signal"],
+    [5016,203001,30,"Poli"],
+    [5017,203201,32,"Miranda"],
+    [5018,207001,70,"Brid"],
+    [5019,207101,71,"Soline"],
+    [5020,207201,72,"Diesel"],
+    [5021,108001,80,"Centi"],
+    [5022,209101,91,"Vesti"],
+    [5023,209201,92,"Eunhwa"],
+    [5024,110101,101,"Drake"],
+    [5025,111001,110,"Crow"],
+    [5026,313001,130,"Mary"],
+    [5027,113101,131,"Pepper"],
+    [5028,314101,141,"Milk"],
+    [5029,317101,171,"Yulha"],
+    [5030,117201,172,"Admi"],
+    [5031,218001,180,"Guillotine"],
+    [5032,218101,181,"Maiden"],
+    [5033,319001,190,"Ludmilla"],
+    [5034,320001,200,"Rupee"],
+    [5035,320101,201,"Yan"],
+    [5036,320201,202,"Dolla"],
+    [5037,321201,212,"Novel"],
+    [5038,324101,241,"Epinel"],
+    [5039,324201,242,"Folkwang"],
+    [5040,422101,221,"Rapunzel"],
+    [5041,422201,222,"Scarlet"],
+    [5042,423001,230,"Harran"],
+    [5043,423201,232,"Noah"],
+    [5044,426001,260,"Modernia"],
+    [5045,228001,280,"Rosanna"],
+    [5046,331001,310,"Ade"],
+    [5048,232101,321,"Marciana"],
+    [5049,327201,272,"Rouge"],
+    [5050,331101,311,"Cocoa"],
+    [5051,331201,312,"Soda"],
+    [5053,136101,361,"Kilo"],
+    [5054,338101,381,"Biscuit"],
+    [5055,140001,400,"Guilty"],
+    [5056,426101,261,"Nihilister"],
+    [5059,140101,401,"Sin"],
+    [5061,423301,233,"Dorothy"],
+    [5063,235101,351,"Anchor"],
+    [5064,313201,132,"Mary: Bay Goddess"],
+    [5065,433001,330,"Crown"],
+    [5066,235201,352,"Helm"],
+    [5068,338001,380,"Nero"],
+    [5069,339201,392,"Rei"],
+    [5070,343201,432,"Aria"],
+    [5071,201401,14,"Neon: Blue Ocean"],
+    [5074,343001,430,"Noise"],
+    [5075,343101,431,"Volume"],
+    [5077,139101,391,"Ein"],
+    [5078,140201,402,"Quency"],
+    [5079,235001,350,"Mast"],
+    [5081,119201,192,"Tove"],
+    [5082,203301,33,"Quiry"],
+    [5085,112101,121,"Anne: Miracle Fairy"],
+    [5087,320301,203,"Rupee: Winter Shopper"],
+    [5088,239001,390,"Zwei"],
+    [5089,580001,800,"Makima"],
+    [5090,580101,801,"Power"],
+    [5092,338201,382,"Leona"],
+    [5094,581001,810,"2B"],
+    [5095,581101,811,"A2"],
+    [5096,581201,812,"Pascal"],
+    [5097,301501,15,"Anis: Sparkling Summer"],
+    [5098,235301,353,"Helm: Aquamarine"],
+    [5099,145001,450,"Naga"],
+    [5100,145101,451,"Tia"],
+    [5101,447001,470,"Red Hood"],
+    [5102,422401,224,"Snow White: Innocent Days"],
+    [5103,319401,194,"Ludmilla: Winter Owner"],
+    [5104,306201,62,"Mica: Snow Buddy"],
+    [5105,422501,225,"Scarlet: Black Shadow"],
+    [5106,231301,313,"Privaty: Unkind Maid"],
+    [5107,150001,500,"Elegg"],
+    [5108,582001,820,"Rem"],
+    [5109,582101,821,"Emilia"],
+    [5110,204301,43,"D: Killer Wife"],
+    [5111,355001,550,"Bay"],
+    [5112,150101,501,"Trony"],
+    [5113,331401,314,"Soda: Twinkling Bunny"],
+    [5114,319501,195,"Alice: Wonderland Bunny"],
+    [5115,355101,551,"Clay"],
+    [5116,328301,283,"Rosanna: Chic Ocean"],
+    [5117,328401,284,"Sakura: Bloom in Summer"],
+    [5118,583001,830,"Asuka"],
+    [5119,583101,831,"Rei"],
+    [5120,583201,832,"Mari"],
+    [5121,140301,403,"Quency: Escape Queen"],
+    [5122,258001,580,"Phantom"],
+    [5123,422601,226,"Rapunzel: Pure Grace"],
+    [5124,451101,511,"Cinderella"],
+    [5125,451401,514,"Grave"],
+    [5126,141101,411,"Flora"],
+    [5127,218301,183,"Maiden: Ice Rose"],
+    [5128,218201,182,"Guillotine: Winter Slayer"],
+    [5129,201601,16,"Rapi: Red Hood"],
+    [5130,235401,354,"Mast: Romantic Maid"],
+    [5131,235501,355,"Anchor: Innocent Maid"],
+    [5132,583401,834,"Rei (Tentative Name)"],
+    [5133,583501,835,"Asuka: WILLE"],
+    [5134,141201,412,"Trina"],
+    [5135,352001,520,"Bready"],
+    [5136,352101,521,"Crust"],
+    [5137,451301,513,"Little Mermaid"],
+    [5138,116201,162,"Mihara: Bonding Chain"],
+    [5139,159001,590,"Mori"],
+    [5140,258101,581,"Arcana"],
+    [5141,204101,41,"K"],
+    [5142,585001,850,"EVE"],
+    [5143,585101,851,"Raven"],
+    [5144,253201,532,"Sora"],
+    [5145,423401,234,"Dorothy: Serendipity"],
+    [5146,150201,502,"Elegg: Boom and Shock"],
+    [5147,209301,93,"Emma: Tactical Upgrade"],
+    [5148,209401,94,"Vesti: Tactical Upgrade"],
+    [5149,209501,95,"Eunhwa: Tactical Upgrade"],
+    [5150,314301,143,"Milk: Blooming Bunny"],
+    [5151,331501,315,"Ade: Agent Bunny"],
+    [5152,584001,840,"Ada"],
+    [5153,584101,841,"Jill"],
+    [5154,502301,23,"Delta: Ninja Thief"],
+    [5155,422301,223,"Nayuta"],
+    [5156,426201,262,"Liberalio"],
+    [5157,433101,331,"Chime"],
+    [5158,207401,74,"Soline: Frost Ticket"],
+    [5159,207501,75,"Diesel: Winter Sweets"],
+    [5160,207301,73,"Brid: Silent Track"],
+    [5161,447101,471,"Snow White: Heavy Arms"],
+    [5162,258201,582,"Label"],
+    [5163,331601,316,"Velvet"],
+    [5164,586001,860,"Chisato"],
+    [5165,586101,861,"Takina"],
+    [5166,211301,113,"E.H."],
+    [5167,258301,583,"Arcana: Fortune Mate"],
+    [5168,162001,620,"Snow Crane"],
+    [5169,301701,17,"Anis: Star"],
+    [5170,101801,18,"Neon: Vision Eye"],
+    [5171,244101,441,"Avistar"],
+    [5172,360001,600,"Mint"],
+    [5173,360101,601,"Prika"],
+    [5174,357001,570,"Ark Ranger Black"],
+    [5175,451501,515,"Cinderella: Crystal Wave"],
+    [5176,232201,322,"Marciana: Marine Study"],
+    [5177,110301,103,"Laplace: Ultimate Hero"],
+    [5178,110501,105,"Maxwell: Ordinary Mechanic"],
+    [5179,587001,870,"Queen (Makoto)"],
+    [5180,587101,871,"Yukiko"],
+    [5181,110401,104,"Drake: Great Villain"],
+    [5182,140401,404,"Guilty: Mighty Bunny"],
+    [5183,140501,405,"Sin: Swift Bunny"],
+    [5184,306301,63,"Belorta: Pumpkin Witch"],
+    [5185,401901,19,"Marian: Queen"],
+    [5186,447201,472,"Scarlet: Goddeath"],
+    [5187,447301,473,"Rapunzel: Sanctuary"],
+    [5188,253001,530,"Sky"]
+  ];
+  const cubeRows = [
+    [1000301,"Assault Cube"],
+    [1000302,"Onslaught Cube"],
+    [1000303,"Resilience Cube"],
+    [1000304,"Bastion Cube"],
+    [1000305,"Adjutant Cube"],
+    [1000306,"Wingman Cube"],
+    [1000307,"Quantum Cube"],
+    [1000308,"Vigor Cube"],
+    [1000309,"Endurance Cube"],
+    [1000310,"Healing Cube"],
+    [1000311,"Tempering Cube"],
+    [1000312,"Assist Cube"],
+    [1000313,"Destruction Cube"],
+    [1000314,"Piercing Cube"],
+    [1000315,"Rupture Cube"],
+    [1000316,"Stealth Cube"],
+    [1000317,"Diffusion Cube"],
+    [1000318,"Bezel Cube"]
+  ];
+  const favoriteRows = [
+    [100101,"Cooking Commander Doll"],
+    [100102,"Cooking Commander Doll Ltd."],
+    [100201,"Shopping Commander Doll"],
+    [100202,"Shopping Commander Doll Ltd."],
+    [100301,"Exercising Commander Doll"],
+    [100302,"Exercising Commander Doll Ltd."],
+    [100401,"Battling Commander Doll"],
+    [100402,"Battling Commander Doll Ltd."],
+    [100501,"Coffee Commander Doll"],
+    [100502,"Coffee Commander Doll Ltd."],
+    [100601,"Napping Commander Doll"],
+    [100602,"Napping Commander Doll Ltd."],
+    [200101,"Toy Train Set",5020],
+    [200201,"Gamekid Evolution",5003],
+    [200301,"Beloved Pillow",5010],
+    [200401,"Hero Trilogy BD",1010],
+    [200501,"First Phone and Phone Book",1022],
+    [200601,"Sheet of Paper",5017],
+    [200701,"Antique Compass",5066],
+    [200801,"Villain Figurine",5024],
+    [200901,"Lover Mug",5028],
+    [201001,"Police Notebook",5016],
+    [201101,"Fire Starter",5081],
+    [201201,"Music Notebook",5014],
+    [201301,"Practice Shoes",5111],
+    [201401,"Central Government Special Medal",5007],
+    [201501,"Four-Leaf Clover Bookmark",5088],
+    [201601,"Metal Pendant",5021],
+    [201701,"Peony Hairpin",1021],
+    [201801,"Precious Masks",5122],
+    [201901,"Planter We Made Together",5126],
+    [202001,"Signet Ring",5045],
+    [202101,"Commemorative Keychain",5002]
+  ];
+  const optionRanges = [
+    [7000501,15,"Increased Elemental Advantage Dmg"],
+    [7000601,15,"Increased Hit Rate"],
+    [7000701,15,"Increased Max Ammunition Capacity"],
+    [7000801,15,"Increased ATK"],
+    [7000901,15,"Increased Charge Damage"],
+    [7001001,15,"Increased Charge Speed"],
+    [7001101,15,"Increased Critical Rate"],
+    [7001201,15,"Increased Critical Damage"],
+    [7001301,15,"Increased DEF"],
+    [9310101,5,"Increased ATK"],
+    [9310201,5,"Increased Recovery"],
+    [9310301,5,"Increased Hit Rate"]
+  ];
+  // END PUBLIC CATALOG
+
+  const characters = new Map(characterRows.map(([nameCode, id, resourceId, name]) =>
+    [nameCode, Object.freeze({nameCode, id, resourceId, name})]));
+  const cubes = new Map(cubeRows);
+  const items = new Map(favoriteRows.map(([id, name, nameCode]) =>
+    [id, {id, name, type:nameCode ? 'Favorite' : 'Collection', ...(nameCode ? {nameCode} : {})}]));
+  const options = new Map();
+  for (const [first, count, name] of optionRanges) {
+    for (let rank = 1; rank <= count; rank++) options.set(first + rank - 1, {name, rank});
+  }
+
+  function integer(value) {
+    if (typeof value !== 'number' && !(typeof value === 'string' && /^\d+$/.test(value))) return null;
+    const result = Number(value);
+    return Number.isSafeInteger(result) && result >= 0 ? result : null;
+  }
+
+  function character(rawCode) {
+    return characters.get(integer(rawCode)) || null;
+  }
+
+  function cube(rawId, rawLevel) {
+    const id = integer(rawId);
+    return cubes.has(id) ? {id, name:cubes.get(id), level:integer(rawLevel)} : null;
+  }
+
+  function favorite(rawId, rawLevel, ownerNameCode) {
+    const item = items.get(integer(rawId));
+    if (!item || (item.nameCode && ownerNameCode != null && item.nameCode !== integer(ownerNameCode))) return null;
+    const lv = integer(rawLevel);
+    const isFavorite = item.type === 'Favorite';
+    const level = lv !== null && lv <= (isFavorite ? 2 : 15) ? lv + (isFavorite ? 1 : 0) : null;
+    return {...item, level};
+  }
+
+  function option(rawId, stateEffect) {
+    const id = integer(rawId);
+    const optionInfo = options.get(id);
+    if (!optionInfo) return null;
+    const details = stateEffect && integer(stateEffect.id) === id ? stateEffect.function_details?.[0] : null;
+    let value = null;
+    if (details && details.function_value_type === 'Percent' && typeof details.function_type === 'string' &&
+        (typeof details.function_value === 'number' || (typeof details.function_value === 'string' && /^-?\d+(?:\.\d+)?$/.test(details.function_value)))) {
+      let type = details.function_type;
+      let percentage = Number(details.function_value) / 100;
+      if (type === 'StatChargeTime') {
+        // Negative charge time is a faster shot. Expose a positive speed bonus to the Atlas.
+        type = 'StatChargeSpeed';
+        percentage *= -1;
+      } else if (type === 'StatAccuracyCircle') {
+        // A smaller crosshair is displayed as increased hit rate.
+        percentage = Math.abs(percentage);
+      }
+      const chargeMatches = optionInfo.name !== 'Increased Charge Speed' || type === 'StatChargeSpeed';
+      const ammoMatches = optionInfo.name !== 'Increased Max Ammunition Capacity' || type === 'StatAmmoLoad';
+      if (chargeMatches && ammoMatches && Number.isFinite(percentage) && percentage >= 0) {
+        value = {type, value:percentage, unit:'%'};
+      }
+    }
+    return {id, ...optionInfo, value};
+  }
+
+  window.ArenaAccountLookups = Object.freeze({character, cube, favorite, option});
+})();
+
+</script><script>
+// Converts the documented NIKKE API /roster response to the Atlas build format.
+(() => {
+  "use strict";
+
+  const regionNames = new Map([[81,"Japan"],[82,"North America"],[83,"Korea"],[84,"Global"],[85,"Southeast Asia"]]);
+  const gearSlots = [["head","head"],["torso","body"],["arm","arm"],["leg","leg"]];
+  const incomplete = () => new Error("The shared roster is incomplete or inconsistent. Import it again or use a roster file.");
+
+  function number(value) {
+    if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) return null;
+    const n = Number(value);
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  }
+
+  function selectArea(payload, requestedArea) {
+    if (!Array.isArray(payload?.areas) || payload.areas.length > regionNames.size) throw incomplete();
+    const byRegion = new Map();
+    for (const area of payload.areas) {
+      const id = number(area?.area);
+      if (!regionNames.has(id) || byRegion.has(id) || !Array.isArray(area.characters)) throw incomplete();
+      byRegion.set(id, area);
+    }
+    if (requestedArea != null && requestedArea !== "" && requestedArea !== "auto") {
+      const requested = number(requestedArea);
+      if (!regionNames.has(requested)) throw new Error("Choose a supported game server.");
+      const selected = byRegion.get(requested);
+      if (!selected?.characters.length) throw new Error("No owned Nikkes were returned on " + regionNames.get(requested) + ". Check the game server and My Nikkes sharing.");
+      return selected;
+    }
+    const populated = [...byRegion.values()].filter(area => area.characters.length > 0);
+    if (!populated.length) throw new Error("No owned Nikkes were returned on the available servers. Check My Nikkes sharing.");
+    if (populated.length === 1) return populated[0];
+    const ids = populated.map(area => number(area.area));
+    const err = new Error("This profile has Nikkes on multiple game servers. Choose one server: " + ids.map(id => regionNames.get(id)).join(", ") + ".");
+    err.kind = err.code = "region-required";
+    err.areas = ids;
+    throw err;
+  }
+
+  function indexRows(rows, field, limit) {
+    if (!Array.isArray(rows) || rows.length > limit) throw incomplete();
+    const index = new Map();
+    for (const row of rows) {
+      const id = number(row?.[field]);
+      if (!id || index.has(id)) throw incomplete();
+      index.set(id, row);
+    }
+    return index;
+  }
+
+  function readGear(details, effects, lookup) {
+    const gear = {};
+    for (const [source, slot] of gearSlots) {
+      const stem = source + "_equip_";
+      const options = [];
+      let complete = true;
+      let hasOption = false;
+      for (let line = 1; line <= 3; line++) {
+        const id = number(details[stem + "option" + line + "_id"]);
+        if (id === null) { complete = false; continue; }
+        if (id === 0) continue;
+        hasOption = true;
+        const option = lookup.option(id, effects.get(id));
+        if (option) options.push(option);
+        else complete = false;
+      }
+      if (number(details[stem + "tid"]) === 0 && !hasOption) gear[slot] = null;
+      else gear[slot] = {options:complete ? options : null};
+    }
+    return gear;
+  }
+
+  function parseArea(area, units = window.ARENA_DATA?.units || []) {
+    if (!regionNames.has(number(area?.area))) throw incomplete();
+    const owned = indexRows(area.characters, "name_code", 2000);
+    const details = indexRows(area.details, "name_code", 2000);
+    if (!owned.size || owned.size !== details.size) throw incomplete();
+    const effects = indexRows(area.stateEffects ?? [], "id", 10000);
+    const lookup = window.ArenaAccountLookups;
+    const nikkes = [];
+    let missingBuilds = 0;
+    for (const [code, character] of owned) {
+      const detail = details.get(code);
+      if (!detail) throw incomplete();
+      const row = {
+        nameCode:code, character:lookup.character(code) || {nameCode:code},
+        level:number(character.lv) || number(detail.lv),
+        combat:number(character.combat) || number(detail.combat),
+        arenaCombat:number(detail.arena_combat),
+        skills:{skill1:number(detail.skill1_lv), skill2:number(detail.skill2_lv), burst:number(detail.ulti_skill_lv)},
+        favoriteItem:lookup.favorite(detail.favorite_item_tid, detail.favorite_item_lv, code),
+        cube:lookup.cube(detail.harmony_cube_tid, detail.harmony_cube_lv),
+        equipment:readGear(detail, effects, lookup),
+      };
+      const arenaCubeId = number(detail.arena_harmony_cube_tid);
+      if (arenaCubeId === 0) row.arenaCube = null;
+      else if (arenaCubeId) {
+        const equipped = lookup.cube(arenaCubeId, detail.arena_harmony_cube_lv);
+        if (equipped) row.arenaCube = equipped;
+      }
+      if (!row.arenaCombat && !Object.values(row.skills).some(v => v > 0) && !row.cube && !row.arenaCube && !row.favoriteItem &&
+          !Object.values(row.equipment).some(slot => slot?.options?.length)) missingBuilds++;
+      nikkes.push(row);
+    }
+    const parsed = window.ArenaAccountImport.parse({nikkes}, units);
+    if (parsed.rows.length + parsed.unmatched.length !== owned.size) throw incomplete();
+    const detailLevel = missingBuilds === owned.size ? "summary" : missingBuilds ? "mixed" : "full";
+    const detailNotice = missingBuilds ? "Build details were unavailable for " + missingBuilds + " of " + owned.size +
+      " owned Nikkes. Their recommendations use only the available roster data." : "";
+    return {...parsed, area:number(area.area), detailLevel, detailNotice,
+      format:detailLevel === "summary" ? "BlaBlaLink · roster only" : "BlaBlaLink public profile",
+      warnings:detailNotice ? [detailNotice, ...parsed.warnings] : parsed.warnings};
+  }
+
+  window.ArenaAccountRaw = Object.freeze({selectArea, parseArea});
 })();
 
 </script><script>
@@ -1594,99 +2091,189 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
 
   const provider = "https://nikke-api.pages.dev";
   const pageSize = 200;
-  const fields = [
-    "character.name", "character.nameCode", "character.id", "level", "core", "grade",
-    "arenaCombat", "combat", "skills", "favoriteItem", "cube", "arenaCube",
-    "equipment.head.options", "equipment.body.options", "equipment.arm.options", "equipment.leg.options",
-  ].join(",");
+  const identityFields = "character.name,character.nameCode,character.id,level,combat";
+  const buildFields = [identityFields, "arenaCombat", "skills", "favoriteItem", "cube", "arenaCube",
+    "equipment.head.options", "equipment.body.options", "equipment.arm.options", "equipment.leg.options"].join(",");
+  const areas = new Set(["81", "82", "83", "84", "85"]);
+  const summaryNotice = "Roster only. Recommendations use your owned Nikkes, levels and available general CP. Skills, Arena CP, cubes, Overload and Favorite Items are unknown. Import a build file to include them.";
 
+  function failure(code, message) {
+    return Object.assign(new Error(message), {code});
+  }
+  function invalidShare() {
+    return failure("invalid-share", "Paste your complete BlaBlaLink share link with uid or openid, or the long ShiftyPad account ID.");
+  }
+  function accountId(value) {
+    if (/^\d{10,30}$/.test(value)) return value;
+    if (!/^[\w+/=-]{8,180}$/.test(value)) throw invalidShare();
+    let decoded;
+    try { decoded = atob(value.replace(/-/g, "+").replace(/_/g, "/")); } catch { throw invalidShare(); }
+    // Shared openids encode <game namespace>-<international account ID>.
+    // Keep the numeric ID as text: real account IDs can exceed Number.MAX_SAFE_INTEGER.
+    const match = /^([a-zA-Z0-9_]+)-(\d{10,30})$/.exec(decoded);
+    if (!match) throw invalidShare();
+    return match[2];
+  }
   function getShareId(input) {
     let value = String(input || "").trim();
-    const invalid = "Paste the share link from your BlaBlaLink profile, including its openid, or the long ShiftyPad account ID.";
     if (/^(?:www\.)?blablalink\.com\//i.test(value)) value = "https://" + value;
-    if (value.includes("://")) {
-      let url;
-      try { url = new URL(value); } catch { throw new Error(invalid); }
-      if (url.protocol !== "https:" || !["www.blablalink.com", "blablalink.com"].includes(url.hostname) ||
-          url.port || url.username || url.password) throw new Error(invalid);
-      const ids = url.searchParams.getAll("openid");
-      if (ids.length !== 1) throw new Error(invalid);
-      value = ids[0].replace(/ /g, "+");
+    if (!value.includes("://")) return {id:accountId(value), shareToken:value};
+    let url;
+    try { url = new URL(value); } catch { throw invalidShare(); }
+    if (url.protocol !== "https:" || !["www.blablalink.com", "blablalink.com"].includes(url.hostname) ||
+        url.port || url.username || url.password) throw invalidShare();
+    const openids = url.searchParams.getAll("openid");
+    const uids = url.searchParams.getAll("uid");
+    const shiftyPad = /^\/shiftyspad(?:\/|$)/i.test(url.pathname);
+    if (openids.length > 1 || uids.length > 1 || (!openids.length && (!shiftyPad || !uids.length))) throw invalidShare();
+    const token = (openids[0] ?? uids[0]).replace(/ /g, "+");
+    const id = accountId(token);
+    const uid = uids.length ? uids[0].replace(/ /g, "+") : token;
+    if (openids.length && id !== accountId(uid)) {
+      throw failure("invalid-share", "This BlaBlaLink share link contains two different account IDs. Copy a fresh share link from your own profile.");
     }
-    if (/^\d{10,30}$/.test(value)) return value;
-    if (!/^[\w+/=-]{8,180}$/.test(value)) throw new Error(invalid);
-    let decoded;
-    try { decoded = atob(value.replace(/-/g, "+").replace(/_/g, "/")); } catch { throw new Error(invalid); }
-    if (!/^[^-\s]+-\d{10,30}$/.test(decoded)) throw new Error(invalid);
-    return value;
+    return {id, shareToken:token === id ? uid : token};
   }
 
   function providerError(status, body, retryAfter) {
+    const reason = typeof body?.error === "string" ? body.error : "";
     const code = String(body?.code ?? "");
-    if (body?.reason === "private" || ["1301002", "1303002"].includes(code)) {
-      return "Your Nikke roster is private. On BlaBlaLink, make My Nikkes visible to everyone and try the share link again, or import a local roster file.";
+    if (body?.reason === "private" || ["1301002", "1303002"].includes(code) || /\bprivate\b|\b(1301002|1303002)\b/i.test(reason)) {
+      return failure("private", "Your Nikke roster is private. On BlaBlaLink, make My Nikkes visible to everyone and try again, or import a roster file.");
     }
-    if (status === 429 || ["212000", "212001"].includes(code)) {
+    if (status === 429 || ["212000", "212001"].includes(code) || /\b(212000|212001)\b|rate.?limit|too many requests/i.test(reason)) {
       const seconds = Number(retryAfter);
       const wait = Number.isFinite(seconds) && seconds > 0 ? " in " + Math.ceil(seconds) + " seconds" : " later";
-      return "The profile service is rate-limited. Try again" + wait + " or import a roster file.";
+      return failure("rate-limit", "The profile service is rate-limited. Try again" + wait + " or import a roster file.");
     }
-    if (status === 400 || status === 404) return "The profile service could not find this shared roster. Check the share link and the My Nikkes visibility setting.";
-    if (status === 401 || status === 403) return "The profile service could not access this roster. Check sharing on BlaBlaLink or import a roster file.";
-    if (status === 502 || status === 503 || status === 504) return "The public profile service could not reach BlaBlaLink. Try again later or import a roster file.";
-    return "The profile service returned an unexpected response. Try again later or import a roster file.";
+    if (status === 400 || status === 404) return failure("not-found", "The profile service could not find this shared roster. Check the share link and selected game server.");
+    if (status === 401 || status === 403 || /permission denied|access denied|forbidden|unauthori[sz]ed/i.test(reason)) {
+      return failure("lookup", "The profile service could not access this roster. Check sharing on BlaBlaLink or import a roster file.");
+    }
+    if (status === 503 || /token|credentials?|not configured|login expired/i.test(reason)) {
+      return failure("unavailable", "The public profile service is unavailable. Try again later or import a roster file.");
+    }
+    if (status === 500 || status === 502 || status === 504) return failure("upstream", "The public profile service could not read this roster. Choose your game server if you used Auto, or import a roster file.");
+    return failure("lookup", "The profile service returned an unexpected response. Try again later or import a roster file.");
   }
 
-  async function getPage(id, offset, signal) {
-    const url = new URL("/api/user/" + encodeURIComponent(id) + "/nikke-builds", provider);
-    url.search = new URLSearchParams({all:"1", lang:"en", limit:String(pageSize), offset:String(offset), fields}).toString();
+  async function requestRoster(profile, area, route, signal, offset = 0) {
+    const token = route === "roster" ? profile.shareToken : profile.id;
+    const url = new URL("/api/user/" + encodeURIComponent(token) + "/" + route, provider);
+    if (route === "nikke-builds") {
+      url.search = new URLSearchParams({all:"1", lang:"en", limit:String(pageSize), offset:String(offset), fields:buildFields}).toString();
+    } else if (route === "nikke") {
+      url.search = new URLSearchParams({lang:"en", fields:identityFields}).toString();
+    }
+    if (area) url.searchParams.set("area", area);
     const controller = new AbortController();
     const cancel = () => controller.abort();
     signal?.addEventListener("abort", cancel, {once:true});
     if (signal?.aborted) cancel();
     const timer = setTimeout(cancel, 60000);
     try {
+      if (signal?.aborted) throw new DOMException("Profile import cancelled.", "AbortError");
       const response = await fetch(url, {credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer", signal:controller.signal});
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(providerError(response.status, body, response.headers.get("Retry-After")));
+      const body = await response.json().catch(error => {
+        if (controller.signal.aborted) throw error;
+        return null;
+      });
+      if (!response.ok) throw providerError(response.status, body, response.headers.get("Retry-After"));
+      if (response.status === 204) throw failure("not-found", "No public roster was returned. Check the game server and My Nikkes visibility, or import a roster file.");
       return body;
     } catch (error) {
       if (signal?.aborted) throw new DOMException("Profile import cancelled.", "AbortError");
-      if (controller.signal.aborted) throw new Error("The profile service took too long to respond. Try again later or import a roster file.");
-      if (error instanceof TypeError) throw new Error("The profile service could not be reached. Check the connection or import a roster file.");
+      if (controller.signal.aborted) throw failure("upstream", "The profile service took too long to respond. Choose your game server or import a roster file.");
+      if (error instanceof TypeError) throw failure("unavailable", "The profile service could not be reached. Check the connection or import a roster file.");
       throw error;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", cancel);
     }
   }
-
-  async function fromProfile(input, units = window.ARENA_DATA.units, {onProgress, signal} = {}) {
-    const id = getShareId(input);
-    const roster = [];
-    const identities = new Set();
-    let total = null;
-    do {
-      const offset = roster.length;
-      const page = await getPage(id, offset, signal);
-      if (!Array.isArray(page?.nikkes) || !Number.isSafeInteger(page.count) || page.count < 0 ||
-          page.offset !== offset || page.nikkes.length > pageSize || offset + page.nikkes.length > page.count) {
-        throw new Error("The profile service returned an incomplete roster. Try again later or import a roster file.");
-      }
-      if (total !== null && total !== page.count) throw new Error("The shared roster changed during import. Please import it again.");
-      total = page.count;
-      if (!total) throw new Error("No owned Nikkes were returned. Confirm that My Nikkes is visible on the shared profile.");
-      if (!page.nikkes.length) throw new Error("The next page of this roster was unavailable. Please import it again.");
-      for (const row of page.nikkes) {
-        const key = row?.character?.nameCode ?? row?.character?.id ?? row?.character?.name;
-        if (key == null || identities.has(key)) throw new Error("The shared roster contains incomplete or repeated builds. Please import it again.");
-        identities.add(key);
-        roster.push(row);
-      }
-      onProgress?.({loaded:roster.length, total});
-    } while (roster.length < total);
+  function collect(page, identities, offset) {
+    if (!Array.isArray(page?.nikkes) || !Number.isSafeInteger(page.count) || page.count < 0 || page.count > 2000 ||
+        (offset === null ? page.nikkes.length !== page.count :
+          page.offset !== offset || page.nikkes.length > pageSize || offset + page.nikkes.length > page.count)) {
+      throw failure("lookup", "The profile service returned an incomplete roster. Try again later or import a roster file.");
+    }
+    if (!page.count) throw failure("not-found", "No owned Nikkes were returned. Check the selected server and My Nikkes visibility on the shared profile.");
+    if (!page.nikkes.length) throw failure("lookup", "The next page of this roster was unavailable. Please import it again.");
+    for (const row of page.nikkes) {
+      const character = row?.character;
+      const key = character?.nameCode ?? character?.id ?? character?.name;
+      const identity = typeof key === "string" || typeof key === "number" ? String(key).trim() : "";
+      if (!identity || identities.has(identity)) throw failure("lookup", "The shared roster contains incomplete or repeated builds. Please import it again.");
+      identities.add(identity);
+    }
+  }
+  function hasBuild(row) {
+    return row.arenaCombat > 0 || Object.values(row.skills || {}).some(v => v > 0) ||
+      !!(row.favoriteItem || row.arenaCube || row.cube) || Object.values(row.equipment || {}).some(slot => slot?.options?.length);
+  }
+  function imported(roster, units, summary) {
     const result = window.ArenaAccountImport.parse(JSON.stringify({nikkes:roster}), units);
-    return {...result, format:"BlaBlaLink public profile"};
+    const missing = summary ? roster.length : roster.filter(row => !hasBuild(row)).length;
+    const detailLevel = missing === roster.length ? "summary" : missing ? "mixed" : "full";
+    const detailNotice = detailLevel === "summary" ? summaryNotice : missing ?
+      "Build details were unavailable for " + missing + " of " + roster.length + " owned Nikkes. Their recommendations use only the available roster data." : "";
+    return {...result, detailLevel, detailNotice, format:detailLevel === "summary" ? "BlaBlaLink · roster only" : "BlaBlaLink public profile",
+      warnings:detailNotice ? [detailNotice, ...(result.warnings || [])] : (result.warnings || [])};
+  }
+
+  async function readRegionalBuilds(profile, region, signal, units, onProgress) {
+    // This documented route discovers populated servers without the standard profile lookup.
+    onProgress?.({stage:"raw", loaded:0, total:null});
+    const raw = await requestRoster(profile, region, "roster", signal);
+    try {
+      const areaRoster = window.ArenaAccountRaw.selectArea(raw, region || null);
+      return window.ArenaAccountRaw.parseArea(areaRoster, units);
+    } catch (error) {
+      if (error.kind === "region-required") error.code = "choose-area";
+      throw error;
+    }
+  }
+
+  async function fromProfile(input, units = window.ARENA_DATA.units, {onProgress, signal, area} = {}) {
+    const profile = getShareId(input);
+    if (area != null && area !== "" && area !== "auto" && !areas.has(String(area))) throw failure("invalid-area", "Choose a game server from the list.");
+    const region = areas.has(String(area)) ? String(area) : "";
+    const roster = [], identities = new Set();
+    let total = null;
+    try {
+      do {
+        const offset = roster.length;
+        const page = await requestRoster(profile, region, "nikke-builds", signal, offset);
+        if (total !== null && total !== page?.count) throw failure("lookup", "The shared roster changed during import. Please import it again.");
+        collect(page, identities, offset);
+        total = page.count;
+        roster.push(...page.nikkes);
+        onProgress?.({loaded:roster.length, total});
+      } while (roster.length < total);
+    } catch (error) {
+      if (error.code !== "upstream" || signal?.aborted) throw error;
+      try {
+        return await readRegionalBuilds(profile, region, signal, units, onProgress);
+      } catch (rawError) {
+        if (rawError.code !== "upstream" || signal?.aborted) throw rawError;
+      }
+      // The lightweight endpoint skips equipment details. Its single response must
+      // cover every owned unit, even if an earlier detailed request read some pages.
+      onProgress?.({stage:"summary", loaded:0, total:null});
+      const page = await requestRoster(profile, region, "nikke", signal);
+      collect(page, new Set(), null);
+      return imported(page.nikkes, units, true);
+    }
+    // Normalized detail replies can contain only zero placeholders despite HTTP 200.
+    // Keep an already complete ownership list if optional enrichment is unavailable.
+    if (!roster.some(hasBuild)) {
+      try {
+        return await readRegionalBuilds(profile, region, signal, units, onProgress);
+      } catch (error) {
+        if (signal?.aborted || !["upstream", "unavailable", "rate-limit"].includes(error.code)) throw error;
+      }
+    }
+    return imported(roster, units, false);
   }
 
   window.ArenaAccountOnline = {fromProfile};
@@ -1787,8 +2374,27 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
   const mean = xs => xs.reduce((sum, n) => sum + n, 0) / xs.length;
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const keyOf = ids => ids.join("|");
+  const rankByScore = (a,b) => b.score - a.score || b.cubeFits - a.cubeFits;
 
-  function opening(units, owned) {
+  function cubeEvidence(slot, record) {
+    const cube = typeof slot.arenaCube === "string" ? slot.arenaCube.toLowerCase().replace(/^relic\s+|\s+cube$/g, "") : "";
+    if (!cube) return null;
+    if (record && cube === "tempering" && slot.arenaCubeLevel === 15) {
+      return {position:slot.position, note:"Matches the Lv.15 damage-reduction cube in the exact reference test.",
+        url:"https://nikke-synergy.com/arena-matchups_en", source:"NIKKE Synergy"};
+    }
+    let note = "";
+    if (slot.id === "noah" && cube === "adjutant") note = "Adjutant shortens Noah’s charge time.";
+    if ((slot.id === "noah" && slot.position <= 2 || slot.id === "sora" && slot.position === 1) && cube === "tempering") {
+      note = "Tempering reduces incoming damage in this front position.";
+    }
+    if (slot.id === "blanc" && cube === "vigor" || slot.id === "sora" && slot.openingStages.length && ["vigor","healing"].includes(cube)) {
+      note = "The equipped cube supports her healing in Arena.";
+    }
+    return note ? {position:slot.position, note, url:"https://www.prydwen.gg/nikke/characters/" + slot.id, source:"Prydwen"} : null;
+  }
+
+  function opening(units, owned, steps) {
     // Red Hood resets her own B1 and B2 once on the opening cycle. Rapi: Red Hood
     // switches to B1 if the team has no standard B1. Re-entry alone cannot advance.
     const regularB1 = u => u.stage === "I" && !reentry.has(u.id);
@@ -1801,6 +2407,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
         const type = u.id === "rapi-red-hood" ? (standardB1 ? "III" : "I") : u.stage;
         if (type !== stage && u.id !== "red-hood") continue;
         presses.push(u.id);
+        steps?.push({id:u.id, stage});
         const partialViper = u.id === "viper" && owned?.get(u.id)?.row.favoritePhase > 0;
         if (!reentry.has(u.id) && !partialViper && !(u.id === "anis-star" && anisReenters)) {
           advanced = true;
@@ -1862,7 +2469,8 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
 
   function makeSquad(ctx, ids, details) {
     const slots = ids.map(id => ctx.owned.get(id));
-    const chain = opening(slots.map(v => v.u), ctx.owned);
+    const steps = [];
+    const chain = opening(slots.map(v => v.u), ctx.owned, steps);
     if (!chain) return null;
     const gauge = ctx.data.windows.map((_, i) => {
       const values = slots.map(v => v.u.values?.[i]);
@@ -1870,7 +2478,8 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     });
     const accountGauge = window.ArenaAccountGauge?.summarize(slots.map(v => v.u), slots.map(v => v.row), gauge) || null;
     const first = gauge.findIndex(n => n !== null && n >= 100);
-    const speed = first >= 0 ? [12, 9, 6, 3, 1][first] || 0 : 0;
+    const modelFirst = accountGauge?.hasAdjustment ? ctx.data.windows.indexOf(accountGauge.adjustedCheckpoint) : first;
+    const speed = [12, 9, 6, 3, 1][modelFirst] || 0;
     const powers = slots.map(v => v.row.cp).filter(positive);
     const accountCP = powers.length === 5 ? powers.reduce((a,b) => a+b, 0) : null;
     const notes = [];
@@ -1887,12 +2496,17 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     const arenaCount = slots.filter(v => positive(v.row.cp) && v.row.cpSource === "arena").length;
     const cpKind = ctx.mode === "champion" ? "normalized" : !powers.length ? "unknown"
       : arenaCount === powers.length ? "arena" : arenaCount ? "mixed" : "general";
-    const fasterCheckpoint = accountGauge?.hasAdjustment && accountGauge.adjustedCheckpoint !== accountGauge.baselineCheckpoint;
-    const score = details.base + mean(slots.map(v => v.investment)) + (uncertain.length ? speed / 2 : speed)
-      + (fasterCheckpoint ? 1 : 0);
+    const score = details.base + mean(slots.map(v => v.investment)) + (uncertain.length ? speed / 2 : speed);
+    const slotBuilds = slots.map(({u,row}, index) => ({
+      id:u.id, position:index+1, openingStages:steps.filter(s => s.id === u.id).map(s => s.stage),
+      cp:positive(row.cp) ? row.cp : null, cpSource:positive(row.cp) ? (row.cpSource === "arena" ? "arena" : "general") : null,
+      arenaCube:row.cube || null, arenaCubeLevel:row.cubeLevel ?? null, arenaCubeEmpty:row.arenaCubeEmpty === true,
+      generalCube:row.equippedCube || null, generalCubeLevel:row.equippedCubeLevel ?? null
+    }));
+    const cubeNotes = slotBuilds.map(slot => cubeEvidence(slot, details.team.record)).filter(Boolean);
     return {
-      mask: slots.reduce((mask, slot) => mask | slot.mask, 0n), score,
-      team: {...details.team, lineup: ids.slice(), chain, gauge, accountGauge, buildNotes: notes, cpKind,
+      mask: slots.reduce((mask, slot) => mask | slot.mask, 0n), score, cubeFits:cubeNotes.length,
+      team: {...details.team, lineup: ids.slice(), slotBuilds, cubeNotes, chain, gauge, accountGauge, buildNotes: notes, cpKind,
         threats: details.team.threats || threatOutcomes(ctx,null),
         checkpoint: first >= 0 ? ctx.data.windows[first] : null,
         cp: ctx.mode === "champion" ? null : accountCP, cpKnown: ctx.mode === "champion" ? 0 : powers.length,
@@ -1926,7 +2540,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     function remember(result) {
       if (!result) return;
       const prev = best.get(result.mask);
-      if (!prev || result.score > prev.score) best.set(result.mask, result);
+      if (!prev || rankByScore(result,prev) < 0) best.set(result.mask, result);
     }
     for (const family of ctx.data.teams) {
       const review = ctx.meta.families?.[family.id] || {};
@@ -1976,7 +2590,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
             : count ? "Season 41 · " + count + " recorded appearance" + (count === 1 ? "" : "s")
             : basis || "Atlas reference formation";
           remember(makeSquad(ctx, ids, {base:base+targetFit, team: {...defaults, kind: proposed && !record ? "illustrative" : "documented",
-            evidence: label, record, threats}}));
+            evidence: label, placementNote: variant.change || "", record, threats}}));
           exact++;
           continue;
         }
@@ -2013,14 +2627,14 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
         substitute(0, ids);
       }
     }
-    return {pool: [...best.values()].sort((a,b) => b.score - a.score), exact, adaptations,
+    return {pool: [...best.values()].sort(rankByScore), exact, adaptations,
       missing: [...missingByFamily.values()].sort((a,b) => a.missing.length - b.missing.length)};
   }
 
   // Keep alternative allocations of contested units. Identical occupied rosters
   // are interchangeable for future rounds, so only their highest score survives.
   function pack(candidates, target) {
-    const layers = [[{mask: 0n, teams: [], sum: 0, weakest: Infinity, score: 0}]];
+    const layers = [[{mask: 0n, teams: [], sum: 0, weakest: Infinity, score: 0, cubeFits:0}]];
     const beamWidth = 110;
     for (let depth = 1; depth <= target; depth++) {
       const next = new Map();
@@ -2032,13 +2646,14 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
           const weakest = Math.min(state.weakest, entry.score);
           // Reward a viable weakest defense without throwing away the series' stronger rounds.
           const score = sum + (depth > 1 ? 0.4 * weakest : 0);
-          if (!next.has(mask) || next.get(mask).score < score) {
-            next.set(mask, {mask, sum, weakest, score, teams: [...state.teams, entry]});
+          const cubeFits = state.cubeFits + entry.cubeFits;
+          if (!next.has(mask) || rankByScore({score,cubeFits},next.get(mask)) < 0) {
+            next.set(mask, {mask, sum, weakest, score, cubeFits, teams: [...state.teams, entry]});
           }
         }
       }
       if (!next.size) break;
-      layers.push([...next.values()].sort((a,b) => b.score-a.score).slice(0,beamWidth));
+      layers.push([...next.values()].sort(rankByScore).slice(0,beamWidth));
     }
     return layers;
   }
@@ -2098,17 +2713,18 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       threats: [...new Set(options.threats || [])].map(id => (data.matches || []).find(m => m.id === id)).filter(Boolean).slice(0,3)};
     const candidates = templates(ctx);
     const layers = pack(candidates.pool, requested);
-    let winner = [], best = -Infinity;
+    let winner = [], best = null;
     for (let depth=layers.length-1; depth>=0; depth--) {
       for (const state of layers[depth].slice(0, 24)) {
         const fallback = depth < requested ? provisional(ctx, state.mask, requested-depth) : [];
         const teams = [...state.teams, ...fallback];
-        const rank = teams.length * 10000 + depth * 700 + state.score + fallback.reduce((sum,s) => sum+s.score,0);
-        if (rank > best) { best=rank; winner=teams; }
+        const score = teams.length * 10000 + depth * 700 + state.score + fallback.reduce((sum,s) => sum+s.score,0);
+        const rank = {score, cubeFits:state.cubeFits + fallback.reduce((sum,s) => sum+s.cubeFits,0)};
+        if (!best || rankByScore(rank,best) < 0) { best=rank; winner=teams; }
       }
       if (winner.length === requested) break;
     }
-    winner.sort((a,b) => b.score-a.score);
+    winner.sort(rankByScore);
     const teams = winner.map(e => e.team);
     const usedFamilies = new Set(teams.map(t => t.familyId));
     const missing = candidates.missing.filter(t => !usedFamilies.has(t.familyId)).slice(0,3);
@@ -2165,9 +2781,9 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     return typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("en-US", {maximumFractionDigits: 2}) : "—";
   }
   const state = {
-    mode: "rookie", rows: [], source: "", inputCount: 0, demo: false, remember: false, unmatched: [], warnings: [],
+    mode: "rookie", rows: [], source: "", inputCount: 0, detailLevel: "", demo: false, remember: false, unmatched: [], warnings: [],
     tab: "profile", importOpen: true, reviewOpen: false, filter: "", limit: 30, editing: null, editOpen: false,
-    reserved: {rookie: [], special: [], champion: []}, threats: [], threatsOpen: false, copyFallback: "", url: "", paste: "", busy: false, load: "", error: "", notice: "", plan: null
+    reserved: {rookie: [], special: [], champion: []}, threats: [], threatsOpen: false, copyFallback: "", url: "", area: "", paste: "", busy: false, load: "", error: "", notice: "", plan: null
   };
   let root = null;
   let controller = null;
@@ -2181,7 +2797,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
   }
   function accountRow(row) {
     const saved = {id: row.id};
-    for (const key of ["cp", "cpSource", "level", "skills", "cube", "cubeLevel", "equippedCube", "equippedCubeLevel", "chargeSpeed", "favoritePhase"]) {
+    for (const key of ["cp", "cpSource", "level", "skills", "cube", "cubeLevel", "arenaCubeEmpty", "equippedCube", "equippedCubeLevel", "chargeSpeed", "favoritePhase"]) {
       if (row[key] != null) saved[key] = row[key];
     }
     return saved;
@@ -2189,7 +2805,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
   function persist() {
     try {
       if (state.remember && !state.demo && state.rows.length) {
-        localStorage.setItem(storageKey, JSON.stringify({rows: state.rows.map(accountRow), reserved: state.reserved, inputCount: state.inputCount, unmatched: state.unmatched, warnings: state.warnings}));
+        localStorage.setItem(storageKey, JSON.stringify({rows: state.rows.map(accountRow), reserved: state.reserved, inputCount: state.inputCount, detailLevel: state.detailLevel, unmatched: state.unmatched, warnings: state.warnings}));
       } else {
         localStorage.removeItem(storageKey);
       }
@@ -2209,6 +2825,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       state.rows = rows;
       state.remember = true;
       state.inputCount = Number(saved.inputCount) || rows.length;
+      state.detailLevel = ["summary", "mixed"].includes(saved.detailLevel) ? saved.detailLevel : "";
       state.unmatched = Array.isArray(saved.unmatched) ? saved.unmatched.slice(0,2000).filter(v => typeof v === "string") : [];
       state.warnings = Array.isArray(saved.warnings) ? saved.warnings.filter(v => typeof v === "string") : [];
       state.source = "Saved on this device";
@@ -2222,6 +2839,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     state.rows = rows;
     state.copyFallback = "";
     state.inputCount = Number(result.inputCount) || rows.length;
+    state.detailLevel = ["summary", "mixed"].includes(result.detailLevel) ? result.detailLevel : "";
     state.source = demo ? "Demo roster" : result.format || "Imported roster";
     state.unmatched = result.unmatched || [];
     state.warnings = result.warnings || [];
@@ -2234,6 +2852,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     state.plan = null;
     state.paste = "";
     state.url = "";
+    state.area = "";
     state.error = "";
     state.notice = "";
     state.filter = "";
@@ -2269,31 +2888,45 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       tabs.map(([id, symbol, label]) => '<button type="button" data-df="tab" data-value="' + id + '" aria-pressed="' + (state.tab === id) + '">' + icon(symbol) + html(label) + '</button>').join("") + '</div>';
   }
   function importHelp() {
-    return '<details class="df-help"><summary>Where do I get my roster?</summary><div>' +
-      '<p>Open your account on ' + webLink("https://www.blablalink.com/shiftyspad/home", "BlaBlaLink") + ' set My Nikkes to public and copy your profile’s share link. You can also use your long ShiftyPad account ID.</p>' +
-      '<p>For a file, open ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service") +
-      ', choose Live, leave the character filter empty, capture the roster and download the JSON.</p></div></details>';
+    if (state.tab === "profile") {
+      return '<details class="df-help"><summary>Where do I find my share link?</summary><div><p>Open ' +
+        webLink("https://www.blablalink.com/shiftyspad/home", "ShiftyPad") + ', make <b>My Nikkes</b> visible to everyone and copy your profile’s share link.</p></div></details>';
+    }
+    return '<details class="df-help"><summary>How do I get a full roster file?</summary><div><ol>' +
+      '<li>On a Mac or Windows PC with Chrome, open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
+      ' and start its local capture tool.</li>' +
+      '<li>Select <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your own ShiftyPad roster.</li>' +
+      '<li>In the capture tool, enter your profile link, select <b>Live</b> and leave <b>Character codes</b> empty. Choose <b>Capture roster</b> and download the JSON.</li>' +
+      '<li>Return here and select <b>Choose roster file</b>.</li></ol></div></details>';
   }
   function inputPanel() {
     if (offline() && state.tab === "profile") state.tab = "file";
     let content = "";
     if (state.tab === "profile") {
+      const areas = [["", "Auto-detect"], ["81", "Japan"], ["82", "North America"], ["83", "Korea"], ["84", "Global"], ["85", "Southeast Asia"]];
+      const options = areas.map(([value, name]) => '<option value="' + value + '"' + (state.area === value ? ' selected' : '') + '>' + name + '</option>').join("");
       content = '<form class="df-import-form" data-df-form="profile"><label for="df-url">Shared BlaBlaLink profile</label>' +
         '<div class="df-line"><input id="df-url" name="profile" type="text" value="' + html(state.url) + '" placeholder="BlaBlaLink share link or account ID" autocomplete="off" spellcheck="false" required' + (state.busy ? ' disabled' : '') + '>' +
         '<button class="button" type="submit"' + (state.busy ? ' disabled' : '') + '>' + icon("link") + (state.busy ? "Reading roster…" : "Import account") + '</button></div>' +
+        '<label class="df-region" for="df-server">Game server <select id="df-server"' + (state.busy ? ' disabled' : '') + '>' + options + '</select></label>' +
         '<small>The lookup sends your public profile identifier to ' + webLink("https://github.com/leegunwoooo/nikke-api/blob/main/API.md", "NIKKE API") + '. Your builds are processed on this device.</small></form>';
     } else if (state.tab === "file") {
       content = '<div class="df-file-field"><label class="sub-button" for="df-file">' + icon("folder") + 'Choose roster file</label>' +
-        '<input id="df-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain"><small>Account snapshot JSON or a roster CSV.</small></div>';
+        '<input id="df-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain"><small>NIKKE Lab, NIKKE Photos, Atlas JSON or a roster CSV. Read on this device.</small></div>';
     } else if (state.tab === "paste") {
-      content = '<form class="df-import-form" data-df-form="paste"><label for="df-paste">Roster JSON or CSV</label>' +
-        '<textarea id="df-paste" rows="3" placeholder="Paste your roster export" required>' + html(state.paste) + '</textarea>' +
+      content = '<form class="df-import-form" data-df-form="paste"><label for="df-paste">Nikke names, roster JSON or CSV</label>' +
+        '<textarea id="df-paste" rows="4" placeholder="Paste your export, or one owned Nikke name per line" required>' + html(state.paste) + '</textarea>' +
         '<button type="submit" class="sub-button">' + icon("roster") + 'Read roster</button></form>';
     } else {
       content = editForm(null, true);
     }
     const progress = state.busy ? '<div class="df-progress"><span role="status" id="df-progress-label">' + html(state.load || "Reading shared roster…") + '</span><button type="button" class="df-link" data-df="cancel">Cancel</button></div>' : "";
-    return '<div class="df-import-tools">' + rosterButtons() + content + progress + (state.error ? '<p class="df-error" role="alert">' + html(state.error) + '</p>' : '') +
+    let error = state.error ? '<p class="df-error" role="alert">' + html(state.error) + '</p>' : '';
+    if (error && state.tab === "profile") {
+      error += '<div class="df-import-recovery"><button type="button" class="sub-button" data-df="tab" data-value="file">' +
+        icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste Nikke names</button></div>';
+    }
+    return '<div class="df-import-tools">' + rosterButtons() + content + progress + error +
       (state.tab === "file" || state.tab === "profile" ? importHelp() : "") + '</div>';
   }
   function editForm(row, adding) {
@@ -2302,25 +2935,42 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     const phases = [["", "Unknown"],["0", "No item"],["1", "Phase 1"],["2", "Phase 2"],["3", "Phase 3"]].map(([value, name]) =>
       '<option value="' + value + '"' + (String(row?.favoritePhase ?? "") === value ? " selected" : "") + '>' + name + '</option>').join("");
     const choices = list.map(u => '<option value="' + html(u.name) + '"></option>').join("");
+    const cubeChoices = new Set(window.ArenaAccountImport.cubeNames);
+    if (row?.cube) cubeChoices.add(row.cube);
+    const cubes = [...cubeChoices].sort().map(name => '<option value="' + html(name) + '"' +
+      (row?.cube === name ? ' selected' : '') + '>' + html(name) + '</option>').join("");
     return '<form class="df-edit-form" data-df-form="edit" data-original="' + html(row?.id || "") + '">' +
       '<label>Owned build<input name="unit" list="df-build-names" autocomplete="off" required placeholder="Search Nikke or Favorite Item" value="' + html(unit?.name || "") + '"></label>' +
-      '<datalist id="df-build-names">' + choices + '</datalist><label>Combat power<input name="cp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional" value="' + html(row?.cp ?? "") + '"></label>' +
+      '<datalist id="df-build-names">' + choices + '</datalist><label>Combat power<input name="cp" type="number" min="1" max="999999999" step="1" inputmode="numeric" placeholder="Optional" value="' + html(row?.cp ?? "") + '"></label>' +
+      '<label>CP source<select name="cpSource" aria-label="CP source"><option value="general">General CP</option><option value="arena"' + (row?.cpSource === "arena" ? ' selected' : '') + '>Arena CP</option></select></label>' +
       '<label>Favorite Item<select name="phase" aria-label="Favorite Item phase">' + phases + '</select></label>' +
+      '<label>Arena cube<select name="arenaCube" aria-label="Arena cube"><option value="">Unknown</option><option value="__empty"' +
+        (row?.arenaCubeEmpty && !row.cube ? ' selected' : '') + '>No Arena cube equipped</option>' + cubes + '</select></label>' +
+      '<label>Cube level<input name="arenaCubeLevel" type="number" min="1" max="99" step="1" inputmode="numeric" placeholder="Unknown" value="' +
+        html(row?.cube ? row.cubeLevel ?? "" : "") + '"' + (row?.cube ? '' : ' disabled') + '></label>' +
       '<button class="sub-button" type="submit">' + icon(adding ? "plus" : "check") + (adding ? "Add build" : "Save build") + '</button>' +
       (!adding ? '<button class="df-link" type="button" data-df="cancel-edit">Cancel</button>' : '') +
       '<small>Enter any Favorite Item phase you can confirm. Partial items use the base gauge estimate.</small></form>';
   }
   function rosterPanel() {
     const loaded = state.rows.length > 0;
+    const partialBuilds = state.detailLevel ? '<div class="df-summary-note"><div><strong>' + (state.detailLevel === "mixed" ? 'Some builds are incomplete' : 'Roster only') + '</strong><p>' + html(state.warnings[0] || 'Some build details are unavailable. Defenses use the available data.') +
+      '</p></div>' + (state.importOpen ? '' : '<button type="button" class="df-link" data-df="tab" data-value="file">Import build details</button>') + '</div>' : '';
     const source = state.demo ? "Demo roster" : state.source;
-    const intro = loaded ? '<div class="df-account-facts"><span>' + state.rows.length + (state.rows.length === 1 ? ' recognized build' : ' recognized builds') + '</span><span>' + state.rows.filter(r => Number(r.cp) > 0).length + ' with CP</span>' +
-      (state.inputCount > state.rows.length && !state.demo ? '<span>' + state.inputCount + ' entries read</span>' : '') + (state.unmatched.length ? '<span>' + state.unmatched.length + ' unmatched</span>' : '') + '</div>' : (offline() ? '<p>Choose your saved roster file.</p>' : '<p>Paste the share link from your BlaBlaLink profile.</p>');
+    const arenaPower = state.rows.filter(r => r.cp > 0 && r.cpSource === "arena").length;
+    const generalPower = state.rows.filter(r => r.cp > 0 && r.cpSource !== "arena").length;
+    const equipped = state.rows.filter(r => r.cube).length;
+    const cubeCoverage = equipped || state.rows.some(r => r.arenaCubeEmpty);
+    const intro = loaded ? '<div class="df-account-facts"><span>' + state.rows.length + (state.rows.length === 1 ? ' recognized build' : ' recognized builds') + '</span>' +
+      (arenaPower ? '<span>' + arenaPower + ' with Arena CP</span>' : '') + (generalPower ? '<span>' + generalPower + ' with general CP</span>' : '') +
+      (cubeCoverage ? '<span>' + equipped + ' with Arena cubes equipped</span>' : '') +
+      (state.inputCount > state.rows.length && !state.demo ? '<span>' + state.inputCount + ' entries read</span>' : '') + (state.unmatched.length ? '<span>' + state.unmatched.length + ' unmatched</span>' : '') + '</div>' : '';
     const actions = loaded ? '<div class="df-header-actions"><button type="button" class="sub-button" data-df="review" aria-expanded="' + state.reviewOpen + '">' + icon("roster") + (state.reviewOpen ? "Close roster" : "Review roster") + '</button>' +
       '<button type="button" data-df="import-toggle" class="df-link" aria-expanded="' + state.importOpen + '">' + (state.importOpen ? "Close import" : state.demo ? "Import my account" : "Replace roster") + '</button></div>' :
       '<button class="df-demo-button" type="button" data-df="demo">Try demo roster ' + icon("arrow") + '</button>';
     return '<section class="df-panel df-roster" aria-labelledby="df-roster-heading"><div class="df-card-head"><div class="df-titled"><span class="df-head-icon">' + icon("roster") + '</span><div>' +
       '<h2 id="df-roster-heading">' + (loaded ? (state.demo ? "Demo roster" : "Your roster") : "Import your roster") + '</h2>' + intro + '</div></div>' + actions + '</div>' +
-      (state.importOpen ? inputPanel() : '') + (state.reviewOpen && loaded ? reviewPanel(source) : '') +
+      partialBuilds + (state.importOpen ? inputPanel() : '') + (state.reviewOpen && loaded ? reviewPanel(source) : '') +
       (state.notice ? '<p class="df-notice" role="status">' + html(state.notice) + '</p>' : '') + '</section>';
   }
   function rosterList() {
@@ -2331,8 +2981,8 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       const unit = units.get(row.id);
       if (!unit) return '';
       return '<li><img src="' + html(unit.portrait) + '" alt="" width="38" height="38" loading="lazy">' +
-        '<div class="df-review-unit"><b>' + html(unit.name) + '</b><small>' + (row.cp ? amount(row.cp) + ' CP' : 'CP unknown') +
-        (row.cube ? ' · ' + html(cubeName(row.cube, row.cubeLevel)) + ' (Arena)' : row.equippedCube ? html(' · ' + cubeName(row.equippedCube, row.equippedCubeLevel) + ' (general)') : '') + (row.favoritePhase > 0 ? ' · FI P' + html(row.favoritePhase) : '') + '</small></div>' +
+        '<div class="df-review-unit"><b>' + html(unit.name) + '</b><small>' + (row.cp ? amount(row.cp) + (row.cpSource === "arena" ? ' Arena CP' : ' general CP') : 'CP unknown') +
+        (row.cube ? ' · ' + html(cubeName(row.cube, row.cubeLevel)) + ' (Arena)' : row.arenaCubeEmpty ? ' · No Arena cube equipped' : row.equippedCube ? html(' · ' + cubeName(row.equippedCube, row.equippedCubeLevel) + ' (general)') : '') + (row.favoritePhase > 0 ? ' · FI P' + html(row.favoritePhase) : '') + '</small></div>' +
         '<label class="df-check"><input type="checkbox" data-df-reserve="' + html(row.id) + '"' + (reserved.includes(row.id) ? ' checked' : '') + '>Reserve<span class="sr-only"> ' + html(unit.name) + '</span></label>' +
         '<button class="df-link" type="button" data-df="edit" data-value="' + html(row.id) + '">Edit<span class="sr-only"> ' + html(unit.name) + '</span></button></li>';
     }).join("");
@@ -2366,6 +3016,28 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       (unit.favorite ? '<abbr class="df-fi" title="Favorite Item">FI</abbr>' : '') + (core ? '<b class="df-core-tag">Core</b>' : '') +
       '</div><figcaption>' + html(unit.baseName || unit.name) + '</figcaption></figure>';
   }
+  function slotTable(team) {
+    const items = (team.slotBuilds || []).map(build => {
+      const unit = units.get(build.id);
+      const source = build.cpSource === "arena" ? "Arena" : "General";
+      const cp = build.cp == null ? "Unknown" : amount(build.cp) + '<small>' + source + '</small>';
+      const arenaCube = cubeName(build.arenaCube, build.arenaCubeLevel);
+      const generalCube = cubeName(build.generalCube, build.generalCubeLevel);
+      const cube = arenaCube ? html(arenaCube) + (!build.arenaCubeLevel ? '<small>Level unknown</small>' : '')
+        : (build.arenaCubeEmpty ? 'None equipped' : 'Unreported') + (generalCube ? '<small>General · ' + html(generalCube) + '</small>' : '');
+      const casts = build.openingStages.length ? 'Burst ' + build.openingStages.join(' → ') : 'Off-burst';
+      return '<tr><th scope="row"><small>P' + build.position + '</small>' + html(unit?.baseName || unit?.name) + '</th><td>' +
+        html(casts) + '</td><td>' + cp + '</td><td>' + cube + '</td></tr>';
+    }).join('');
+    if (!items) return '';
+    const note = team.cpKind === "normalized" ? '<p>Champion uses level 400. The account CP shown here is excluded from selection.</p>' : '';
+    const evidence = (team.cubeNotes || []).map(fit => '<p><b>P' + fit.position + '</b> · ' + html(fit.note) + ' ' + webLink(fit.url, fit.source) + '</p>').join('');
+    return '<details class="df-slots-detail"><summary>Positions, CP &amp; cubes</summary><div>' +
+      '<table class="df-slots-table" aria-label="Opening Burst roles and equipment by position"><thead><tr>' +
+      '<th scope="col">Position</th><th scope="col">Opener</th><th scope="col">CP</th><th scope="col">Arena cube</th></tr></thead><tbody>' +
+      items + '</tbody></table>' + note + (team.placementNote ? '<p>' + html(team.placementNote) + '</p>' : '') +
+      (evidence ? '<p><strong>Equipped cube matches</strong> · used to break tied recommendations.</p>' + evidence : '') + '</div></details>';
+  }
   function accountTiming(report) {
     if (!report) return "";
     const applied = report.applied || [], omitted = report.unmodeled || [], charge = report.chargeSpeed || [];
@@ -2386,7 +3058,6 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     const source = team.source && webLink(team.source.url, team.source.label || "Open evidence");
     const moreSources = (team.defenseSources || []).filter(s => s?.url && s.url !== team.source?.url).map(s => webLink(s.url, s.label || 'Defense evidence')).join('');
     const familyLink = team.familyId ? '<a class="df-link" href="#teams?team=' + encodeURIComponent(team.familyId) + '">Team variations →</a>' : "";
-    const cubeEntries = team.lineup.map((id, i) => {const row = state.rows.find(r => r.id === id);return cubeName(row?.cube || team.cubes?.[i], row?.cubeLevel);});
     const details = [
       ["Why this team", team.reason], ["Counterplay", team.counter], ["Evidence", team.evidence], ["Build assumptions", (team.buildNotes || []).join(" ")], ["Defensive role", team.defenseNote],
       ["Tested matchups", team.record ? team.record.wins + ' of ' + team.record.total + ' reference opponents reliably beaten with the study builds.' : null]
@@ -2395,6 +3066,8 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     const kind = {documented: "Documented", illustrative: "Illustrative", adapted: "Adapted", provisional: "Provisional"}[team.kind] || "";
     const normalized = state.mode === "champion";
     const baseline = team.checkpoint || (team.gauge?.length === 5 && team.gauge.every(Number.isFinite) ? "Below 100% at 4RL" : "Unknown");
+    const projected = team.accountGauge?.hasAdjustment && team.accountGauge.changed && team.accountGauge.adjustedCheckpoint;
+    const timing = projected ? 'With Arena cube <b>' + html(projected) + '</b> · baseline ' + html(baseline) : 'Baseline burst <b>' + html(baseline) + '</b>';
     const cpLabel = {arena: "Arena CP", general: "General CP", mixed: "Mixed CP"}[team.cpKind] || "Team CP";
     const cpValue = normalized ? "Lv. 400" : team.cp != null ? amount(team.cp) : "Unknown";
     const threatRows = (team.threats || []).map(t => '<li><span>' + html(threatName(t.name)) + '</span><b data-outcome="' + html(t.outcome) + '">' + html(t.label || "No matching test") + '</b></li>').join("");
@@ -2403,11 +3076,11 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       '<div class="df-team-data"><span>' + html(normalized ? 'Fixed level' : cpLabel) + '</span><b>' + cpValue + '</b>' +
       (!normalized && team.cp == null ? '<small>' + Number(team.cpKnown || 0) + '/5 reported</small>' : '') + '</div></div>' +
       '<div class="df-lineup" aria-label="Formation from P1 through P5">' + team.lineup.map((id, i) => slot(id, i, team)).join("") + '</div>' +
-      '<div class="df-lineup-foot"><span><i aria-hidden="true"></i> Core unit</span>' + (kind ? '<span class="df-kind">' + html(kind) + '</span>' : "") + '<span>Baseline burst <b>' + html(baseline) + '</b></span></div>' +
-      (threatRows ? '<ul class="df-threat-records">' + threatRows + '</ul>' : '') + '<details class="df-team-detail"><summary>Lineup reasoning &amp; evidence</summary><div class="df-detail-body"><dl>' +
+      '<div class="df-lineup-foot"><span><i aria-hidden="true"></i> Core unit</span>' + (kind ? '<span class="df-kind">' + html(kind) + '</span>' : "") + '<span>' + timing + '</span></div>' +
+      (threatRows ? '<ul class="df-threat-records">' + threatRows + '</ul>' : '') + slotTable(team) + '<details class="df-team-detail"><summary>Lineup reasoning &amp; evidence</summary><div class="df-detail-body"><dl>' +
       details.map(([label, value]) => '<dt>' + html(label) + '</dt><dd>' + html(value) + '</dd>').join("") + '</dl>' +
       (gaugeCells ? '<div class="df-gauge-block"><strong>Baseline gauge by checkpoint</strong><dl class="df-gauge">' + gaugeCells + '</dl></div>' : '') +
-      accountTiming(team.accountGauge) + (cubeEntries.some(Boolean) ? '<div><strong>Equipped Arena cubes</strong><p>' + cubeEntries.map((v, i) => 'P' + (i + 1) + ' · ' + html(v || "Unknown")).join(' &nbsp; / &nbsp; ') + '</p></div>' : '') +
+      accountTiming(team.accountGauge) +
       '<div class="df-evidence-links">' + (source || '') + moreSources + familyLink + '</div></div></details></article>';
   }
   function modeNotes(plan) {
@@ -2503,6 +3176,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       return;
     }
     const token = ++loadId;
+    let chooseArea = false;
     controller = new AbortController();
     state.busy = true;
     state.error = "";
@@ -2512,24 +3186,30 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     try {
       const account = await window.ArenaAccountOnline.fromProfile(state.url.trim(), data().units, {
         signal: controller.signal,
+        area: state.area || undefined,
         onProgress: (progress, total) => {
           if (token !== loadId) return;
           const read = typeof progress === "object" ? progress.loaded : progress;
           const all = typeof progress === "object" ? progress.total : total;
-          state.load = all ? "Reading builds · " + Number(read || 0) + " / " + Number(all) : "Reading your shared profile…";
+          const label = progress?.stage === "summary" ? "Reading owned Nikkes" : progress?.stage === "raw" ? "Reading ShiftyPad builds" : "Reading builds";
+          state.load = all ? label + " · " + Number(read || 0) + " / " + Number(all) : label + "…";
           const field = root?.querySelector("#df-progress-label");
           if (field) field.textContent = state.load;
         }
       });
       if (token === loadId) setAccount(account);
     } catch (error) {
-      if (token === loadId) state.error = error.message || "The profile could not be read. Import a file or try again.";
+      if (token === loadId) {
+        state.error = error.message || "The profile could not be read. Import a file or try again.";
+        chooseArea = error.code === "choose-area" || error.kind === "region-required";
+      }
     } finally {
       if (token === loadId) {
         controller = null;
         state.busy = false;
         state.load = "";
         render();
+        if (chooseArea) root?.querySelector("#df-server")?.focus();
       }
     }
   }
@@ -2550,14 +3230,27 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     if (phase != null && phase < 3 && unit.favorite) unit = [...units.values()].find(u => !u.favorite && u.baseName === unit.baseName) || unit;
     const raw = fields.get("cp").trim();
     const cp = raw === "" ? null : Number(raw);
-    if (cp != null && (!Number.isSafeInteger(cp) || cp < 1)) throw new Error("Enter a positive whole number for combat power.");
+    if (cp != null && (!Number.isSafeInteger(cp) || cp < 1 || cp > 999999999)) throw new Error("Enter a positive combat power below one billion.");
+    const emptyCube = fields.get("arenaCube") === "__empty";
+    const cube = emptyCube ? null : fields.get("arenaCube") || null;
+    const levelText = fields.get("arenaCubeLevel") || "";
+    const cubeLevel = levelText ? Number(levelText) : null;
+    if (cubeLevel !== null && (!cube || !Number.isInteger(cubeLevel) || cubeLevel < 1 || cubeLevel > 99)) throw new Error("Choose a cube and enter a level from 1 to 99.");
     const previousId = form.dataset.original;
     const canonical = candidate => units.get(candidate)?.favorite ? candidate.replace(/-favorite-item$/, "") : candidate;
     const previous = state.rows.find(row => row.id === previousId) || state.rows.find(row => canonical(row.id) === canonical(unit.id));
-    const updated = {...(previousId && previousId !== unit.id && canonical(previousId) !== canonical(unit.id) ? {} : previous), id: unit.id, cp};
-    if (!previousId && previous && cp === null) updated.cp = previous.cp;
-    if (!updated.cp) updated.cpSource = null;
-    else if (!previous || previous.id !== unit.id || previous.cp !== updated.cp) updated.cpSource = "general";
+    if (!previousId && previous && phase === null && !unit.favorite) unit = units.get(previous.id);
+    const updated = {...(previousId && canonical(previousId) !== canonical(unit.id) ? {} : previous), id: unit.id};
+    if (previousId || cp !== null) {
+      updated.cp = cp;
+      updated.cpSource = cp === null ? null : fields.get("cpSource") === "arena" ? "arena" : "general";
+    }
+    if (previousId || cube || emptyCube) {
+      updated.cube = cube;
+      updated.cubeLevel = cubeLevel;
+      if (emptyCube) updated.arenaCubeEmpty = true;
+      else delete updated.arenaCubeEmpty;
+    }
     if (previous?.id !== unit.id) {
       // Previously unverified Favorite Item phase details do not transfer to a different build.
       delete updated.favoritePhase;
@@ -2612,6 +3305,8 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     } else if (action === "tab") {
       cancelLookup();
       state.error = "";
+      state.importOpen = true;
+      state.reviewOpen = false;
       state.tab = value;
       state.editOpen = false;
     } else if (action === "cancel") {
@@ -2659,13 +3354,14 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       clearRoster();
     } else return;
     render();
+    if (action === "tab") root.querySelector('[data-df="tab"][aria-pressed="true"]')?.focus({preventScroll: true});
     if (action === "edit" || action === "manual") root.querySelector('.df-edit-form input[name="unit"]')?.focus();
     if (action === "mode") root.querySelector('[data-df="mode"][aria-pressed="true"]')?.focus({preventScroll: true});
   }
   function clearRoster() {
     cancelLookup();
-    Object.assign(state, {rows: [], source: "", inputCount: 0, demo: false, remember: false, unmatched: [], warnings: [], tab: offline() ? "file" : "profile",
-      importOpen: true, reviewOpen: false, filter: "", limit: 30, editOpen: false, editing: null, error: "", notice: "", url: "", paste: "", plan: null,
+    Object.assign(state, {rows: [], source: "", inputCount: 0, detailLevel: "", demo: false, remember: false, unmatched: [], warnings: [], tab: offline() ? "file" : "profile",
+      importOpen: true, reviewOpen: false, filter: "", limit: 30, editOpen: false, editing: null, error: "", notice: "", url: "", area: "", paste: "", plan: null,
       copyFallback: "", threats: [], threatsOpen: false, reserved: {rookie: [], special: [], champion: []}});
     persist();
   }
@@ -2689,7 +3385,14 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     });
     root.addEventListener("change", async event => {
       const field = event.target;
-      if (field.id === "df-threat" && field.value) {
+      if (field.name === "arenaCube") {
+        const level = field.form.elements.arenaCubeLevel;
+        const original = state.rows.find(row => row.id === field.form.dataset.original);
+        level.value = original?.cube && original.cube === field.value ? original.cubeLevel ?? "" : "";
+        level.disabled = !field.value || field.value === "__empty";
+      } else if (field.id === "df-server") {
+        state.area = field.value;
+      } else if (field.id === "df-threat" && field.value) {
         if (state.threats.length < 3 && !state.threats.includes(field.value)) state.threats.push(field.value);
         state.threatsOpen = true;
         state.plan = null;
