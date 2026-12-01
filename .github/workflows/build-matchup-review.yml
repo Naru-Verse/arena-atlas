@@ -1,0 +1,21 @@
+name: Build matchup review
+on:
+  push:
+    branches: [build/arena-matchup-validation]
+    paths: ['validation/**', '.github/workflows/build-matchup-review.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 validation/build.py
+      - name: Save verified release files on the build branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html offline/Arena-Atlas.html arena-atlas-source.zip
+          git commit -m "Build verified online, offline and editable editions"
+          git push origin HEAD:refs/heads/build/arena-matchup-validation
