@@ -16,3 +16,34 @@ The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. If t
 [Download the editable source](https://raw.githubusercontent.com/Naru-Verse/arena-atlas/main/arena-atlas-source.zip) and extract it. Open `dist/index.html` to preview. The `dist` folder contains the interface, planning logic, research data, credits, fonts and illustrations. No account data is bundled with the guide.
 
 Run `python3 scripts/build-offline.py --pages-dir ../arena-atlas-release` from the extracted folder. Publish the contents of `../arena-atlas-release` to the root of the Pages branch. The build writes the online `index.html`, `offline/Arena-Atlas.html`, the editable source ZIP and this README. Keep `.nojekyll` at the repository root.
+
+## Season 42 and offline planning
+
+[Explore recorded defenses](https://naru-verse.github.io/arena-atlas/#teams?section=archive) without importing an account. The December 1 snapshot includes 640 individually verified defenses from 128 public series across six server regions. Its separate worldwide benchmark covers the first 20 of the 920 five-Nikke rosters in Enikk’s confidence-ranked table. That benchmark combines both sides and all positions. The detailed match records are Champion Arena evidence.
+
+In **Defense builder → Season lineups**, lock a squad to reserve its five Nikkes for that mode. Tap a portrait for replacements, or hold and drag to swap positions. The cube planner uses known Arena assignments and capacity. Confirm missing inventory in the cube editor. **Team matchups → Unit swaps** distinguishes recorded variations from strategy suggestions. **Field guide → Diagnose a replay** includes offline checks for burst timing, targeting, protection and support allocation.
+
+The saved HTML includes the season records, portraits, cube icons, tactical explanations and community research. An initial live ShiftyPad lookup and external source pages require internet. To use your account offline, export your roster while online and import that JSON into the downloaded HTML. The editable source includes the observations used to reproduce the season snapshot with `python3 scripts/update-season-results.py`.
+
+## Installing Arena Atlas
+
+Choose **Install app** on the hosted Battle desk. Chrome and Edge can install the companion as a desktop app. On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. Keep the first visit online until the public guide is saved. The installed app opens at the Battle desk and checks for a new release on later online visits.
+
+The release builder generates `sw.js` from the exact published bytes and copies the manifest and two app icons. Publish these beside the online and offline HTML files in the same deployment. The worker caches only the public guide files. Public-profile lookups require internet. To regenerate the checked-in icons after changing the Atlas mark, install CairoSVG and run `python3 scripts/generate-app-icons.py`.
+
+## Battle Desk and bracket scouting
+
+Open [Battle Desk](https://naru-verse.github.io/arena-atlas/#companion) and import your roster. To keep it current, select the live refresh checkbox when importing your public ShiftyPad profile. The public identifier and roster are saved on this device. Subsequent visits check the community profile service, with a five-minute cooldown for automatic refresh. **Refresh** requests a new lookup. The timestamp shows when Atlas last read the profile. **Unlink** stops future lookups, and offline sessions can use saved builds.
+
+- **Attack** takes one confirmed enemy squad for Rookie or three for Special. Share a window explicitly, use screenshot files, or select each position manually. Select the enemy portrait row and confirm P1–P5. Enter the squad’s own Arena CP if visible. Battle Desk releases its working screenshot after reading the row. The original file you chose stays on your device.
+- **Roster preferences** marks owned Nikkes as required or excluded across the entire mode. In Special, each selected squad uses distinct Nikkes. Cube allocations account for available slots, known levels and existing assignments.
+- **Scout my bracket** asks for up to three rivals from your group. A recent attack against you is the strongest local input. Mark an opponent’s posted defense as a proxy and optionally prioritize a frequent attacker. One confirmed squad is enough to start. Add other lanes to check more possible matchups. A missing result appears as unknown.
+- **Compare in a simulator** opens external tools only when selected. The Atlas worksheet lists available inputs and each side’s position order. The ArenaDoro v2 study holds one duel. Verify cubes, missing enemy data and power in the simulator before running trials. Historical results displayed in Atlas are separate from an external simulation.
+
+### Evidence and next validation priorities
+
+Enikk’s recorded defensive and offensive orders anchor recommendations. Its Solo Raid generator also informed Atlas’s required units, exclusions and independent squad locks. ArenaDoro’s trial guidance informed the separation of modeled outcomes from observed battles. NikkeHub’s screenshot workflow and Blitz’s opponent-scouting flow informed the confirmation step. Community notes and source links are bundled in **Field guide → Community findings**.
+
+The portrait reader was checked on five selected published gameplay rows. It suggested 20 of 25 identities correctly and withheld five. This is a development check. Skins, hidden portraits, identical Favorite Item artwork and different layouts still need human review. Capturing a game window requires a new browser permission for each sharing session. The installed app operates beside the game. It reads a selected frame when the player presses Capture.
+
+The next validation priorities are to compare more layouts and costumes against independently labeled screens, and to compare model predictions against repeat real battles with fixed positions, CP and cube levels. These are future benchmarks. The current ranking uses the bundled, dated evidence and the roster inputs shown in the app.
