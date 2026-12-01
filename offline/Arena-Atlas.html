@@ -1544,6 +1544,72 @@ html[data-edition='offline'] [data-install-atlas] {
 
 </style>
   <style>
+.trt-panel{margin-top:22px;padding:clamp(16px,2.3vw,28px);border:1px solid #49425b;border-top:3px solid #aa91de;border-radius:9px;background:#1a1920;color:#f4f3f5}
+.trt-panel h2,.trt-panel h3,.trt-panel p{margin:0}
+.trt-panel h2{font-size:clamp(24px,3vw,34px);line-height:1.05}
+.trt-panel h3{font-size:20px;line-height:1.2}
+.trt-top,.trt-choose,.trt-inputs,.trt-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.trt-top{align-items:center;justify-content:space-between}
+.trt-top p,.trt-entry p,.trt-panel .trt-note,.trt-panel details p{font-size:13px;line-height:1.5;color:#c6c2cd}
+.trt-top p,.trt-entry p{margin-top:5px}
+.trt-panel label{display:grid;gap:5px;font-weight:650;font-size:12px;color:#e5e0e9}
+.trt-panel select,.trt-panel input,.trt-panel textarea{max-width:100%;min-width:0;box-sizing:border-box;font:inherit;color:#f4f3f5;background:#141318;border:1px solid #58535e;border-radius:5px;padding:8px 10px}
+.trt-panel select{min-height:36px}
+.trt-ranking{display:flex;flex-wrap:wrap;gap:8px;margin:17px 0}
+.trt-ranking button{flex:1 1 152px;display:grid;gap:4px;text-align:left;border:1px solid #44404a;border-radius:7px;background:#232128;color:inherit;padding:10px 12px;cursor:pointer}
+.trt-ranking button[aria-pressed=true]{border-color:#b59adb;background:#322c40}
+.trt-ranking b{font-size:14px;color:#f3eef9}
+.trt-ranking span,.trt-ranking small,.trt-team header span,.trt-saved{font-size:12px;color:#d0c8d8}
+.trt-choose{margin:16px 0 12px}
+.trt-choose label{flex:1 1 240px}
+.trt-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.trt-team{min-width:0;border:1px solid #443e4a;border-radius:6px;overflow:hidden;background:#201e25}
+.trt-team header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid #423d47}
+.trt-team header b{font-size:13px}
+.trt-foe header b{color:#efb8b0}
+.trt-own header b{color:#b4d7cb}
+.trt-team ol{list-style:none;padding:9px 7px;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.trt-team li{min-width:0}
+.trt-portrait{position:relative;max-width:76px;aspect-ratio:1;border-radius:5px;overflow:hidden;background:#302d37}
+.trt-portrait img{display:block;width:100%;height:100%;object-fit:cover}
+.trt-portrait span,.trt-portrait i{position:absolute;background:rgba(21,19,24,.92);padding:1px 3px;color:#fff;font-size:10px;font-weight:700;line-height:1.4}
+.trt-portrait span{left:0;top:0}
+.trt-portrait i{bottom:0;right:0;color:#f5d490;font-style:normal}
+.trt-team li b,.trt-team li small{display:block;font-size:11px;line-height:1.3;margin-top:3px;overflow-wrap:anywhere}
+.trt-team li small{font-size:10px;color:#cbc4d1}
+.trt-team li small img{width:14px;height:14px;vertical-align:middle;object-fit:contain}
+.trt-panel .trt-note{margin-top:8px}
+.trt-actions{margin-top:14px;align-items:center}
+.trt-panel a.bd-button{display:inline-flex;align-items:center;text-decoration:none}
+.trt-worksheet{margin-top:12px}
+.trt-worksheet textarea{font-family:monospace;font-size:12px;font-weight:400;width:100%}
+.trt-entry{display:grid;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid #49434d}
+.trt-inputs label{width:120px}
+.trt-inputs .bd-primary,.trt-inputs .bd-button{min-height:35px}
+.trt-saved{color:#b4d7cb}
+.trt-panel .trt-status{color:#d5c9e6;font-size:13px;margin:8px 0}
+.trt-panel .trt-status:empty{margin:0}
+.trt-panel details{margin-top:14px}
+.trt-panel details p+p{margin-top:6px}
+@media (max-width:740px){.trt-pair{grid-template-columns:1fr}.trt-ranking button{flex-basis:100px}.trt-panel{padding:14px}.trt-ranking span{font-size:11px}.trt-choose{align-items:end}.trt-team header{padding:7px}}
+@media (max-width:420px){.trt-top>label{width:100%}.trt-ranking{gap:4px}.trt-ranking button{padding:6px;flex-basis:75px}.trt-inputs label{flex:1 1 40%}.trt-inputs button{flex:1 1 40%}}
+.trt-panel label.trt-confirm{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.45;font-weight:450;color:#d9d3e2}
+.trt-panel .trt-confirm input{flex:0 0 auto;margin:2px 0 0;accent-color:#b69bdf}
+.trt-receipt{margin-top:16px;border:1px solid #49414f;border-radius:7px;padding:14px;background:#211e27}
+.trt-receipt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.trt-receipt p,.trt-receipt ol{color:#d2cbd8;font-size:13px;line-height:1.55}
+.trt-receipt ol{padding-left:22px}
+.trt-receipt li+li{margin-top:5px}
+.trt-receipt-form{display:grid;gap:7px;margin-top:12px}
+.trt-receipt-form input[type=file]{font-weight:400;width:100%;padding:6px;max-width:440px}
+.trt-receipt-form input[type=file]::file-selector-button{border:0;border-radius:4px;padding:5px 8px;margin-right:8px;color:#f3eef9;background:#3c3547;cursor:pointer}
+.trt-receipt-form button[type=submit]{justify-self:start}
+.trt-receipt .trt-receipt-summary{margin:8px 0;color:#c5e0d5}
+.trt-receipt .trt-receipt-error{color:#f4ada0}
+.trt-receipt-form .trt-note{margin-top:0}
+
+</style>
+  <style>
 .sx-explorer {
   --sx-line: var(--line,#36363e);
   color:var(--paper,#f8f5ef);
@@ -2312,6 +2378,10 @@ html[data-edition='offline'] [data-install-atlas] {
 }
 
 </style>
+
+
+
+
 
 
 
@@ -6281,7 +6351,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     const maxTeams = mode === "special" ? 3 : 1;
     const units = new Map((data.units || []).map(u=>[u.id,u]));
     if (!drafts.has(mode)) drafts.set(mode,restore(mode,units));
-    let state=drafts.get(mode), feedback="", result=null, selected=0, busy=false, live=true;
+    let state=drafts.get(mode), feedback="", result=null, trials=null, selected=0, busy=false, live=true;
     const location=window.location;
     const urlParams=new URLSearchParams(location?.hash?.split("?")[1] || "");
     let linked=urlParams.get("mode")===mode ? unpack(urlParams.get("scout"),units,maxTeams) : null;
@@ -6298,7 +6368,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     const count = () => state.rivals.reduce((n,r)=>n+r.teams.filter(Boolean).length,0);
     const ownCount = new Set((ctx.rows || []).map(r=>r.id)).size;
     const listeners = new AbortController();
-    function dispose() {live=false;listeners.abort();active.delete(host);}
+    function dispose() {live=false;trials?.detach();listeners.abort();active.delete(host);}
     active.set(host,dispose);
 
     function slots(lineup,cubes = [],core = []) {
@@ -6352,7 +6422,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       return '<section class="sc-results" aria-label="Scouted defense results"><div class="bd-section-head"><div><h2>Defense options</h2>'+
         (typeof plan.summary==="string" ? '<p>'+escape(plan.summary)+'</p>' : '')+'</div></div>'+nav+teams+
         (coverage ? '<details class="sc-matchups"><summary>Special Arena pairing coverage</summary><ul>'+coverage+'</ul></details>' : '')+
-        (result.notes?.length ? '<details class="sc-matchups"><summary>Evidence and limits</summary><ul>'+result.notes.map(n=>'<li>'+escape(n)+'</li>').join("")+'</ul></details>' : '')+'</section>';
+        (result.notes?.length ? '<details class="sc-matchups"><summary>Evidence and limits</summary><ul>'+result.notes.map(n=>'<li>'+escape(n)+'</li>').join("")+'</ul></details>' : '')+'<div data-scout-trials></div></section>';
     }
     function updateSummary() {
       const box = host.querySelector("[data-scout-summary]");
@@ -6372,8 +6442,9 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         button("calculate",busy?"Comparing…":"Find defenses",(!ownCount || !count() || busy?'disabled':''),"bd-primary")+'</div>'+
         (!ownCount?'<p class="sc-hint">Import your roster in the Battle desk to calculate your defense.</p>':'')+results()+'</section>';
       updateSummary();
+      trials?.show(host.querySelector("[data-scout-trials]"),selected);
     }
-    const invalidate = () => {result=null;selected=0;feedback="";save(mode,state);};
+    const invalidate = () => {trials?.detach();trials=null;result=null;selected=0;feedback="";save(mode,state);};
     function edit(r,p) {
       if (!ctx.editTeam) return;
       const i=state.rivals.indexOf(r);
@@ -6401,6 +6472,14 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
           const rivals=state.rivals.map((r,i)=>({label:label(r,i),source:r.source,priority:r.priority,teams:r.teams.map(t=>({lineup:t.lineup.slice(),cp:t.cp}))})).filter(r=>r.teams.some(Boolean));
           result=await window.ArenaScoutPlanner.plan(data,ctx.rows || [],{mode,rivals,include,exclude,overrides:ctx.overrides || {},complete:!!ctx.complete || !!ctx.confirmedRoster,otherSquads:ctx.otherSquads || []});
           feedback=result?.error || "";selected=0;
+          trials?.detach();
+          trials=null;
+          if (result?.plans?.length && window.ArenaTrialUI) {
+            try {
+              trials=window.ArenaTrialUI.create({mode,plans:result.plans,rivals,rows:ctx.rows || [],units,
+                onPlan:index=>{selected=index;render();}});
+            } catch { feedback="Defense options are ready. Simulator comparisons are unavailable in this copy."; }
+          }
         } catch { result=null;feedback="Atlas could not calculate this defense. Your rival squads are still in this view."; }
         finally {busy=false;render();if (live) host.querySelector(".sc-results, .sc-empty")?.scrollIntoView({block:"start"});}
       },0);
@@ -7648,13 +7727,20 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   const providers = Object.freeze({
     arenaDoro: {
       name: 'ArenaDoro Battle Lab',
-      url: 'https://arenadoro.app/en/decks',
+      url: 'https://arenadoro.app/en',
       method: 'manual',
       note: 'Enter the attacker as My team and the defender as Opponent. Its ten-trial result uses the simulator’s inputs and defaults.',
       source: 'https://arenadoro.app/article/fixed-inputs'
     },
+    arenaEXS: {
+      name: 'NIKKE Synergy · Arena EX-S',
+      url: 'https://nikke-synergy.com/arena-ex-s_en',
+      method: 'manual',
+      note: 'Set 1 defends and Set 2 attacks. Enter skills, gear and cubes. Check each unit for skills the model has yet to implement.',
+      source: 'https://nikke-synergy.com/guide_en'
+    },
     arenaEX: {
-      name: 'NIKKE Synergy · Arena EX',
+      name: 'NIKKE Synergy · Burst timing',
       url: 'https://nikke-synergy.com/arena-ex_en',
       method: 'manual',
       note: 'Compare the two opening rotations. Enter charge speed, ammo and cubes where known. Its restore command reads its own backups.',
@@ -8060,6 +8146,769 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     return {ready:true, errors, packet, text, json:JSON.stringify(packet,null,2), providers:linked, arenaDoroStudy:doroStudy(packet)};
   }
   window.ArenaSimHandoff = Object.freeze({build,readArenaDoro,providers});
+})();
+
+</script><script>
+/* Validate the user's locally captured, English Arena EX-S ×10 result batches. */
+(() => {
+  "use strict";
+  const schema="arena-atlas.synergy-results.v1";
+  const provider="synergy-ex-s";
+  const page="https://nikke-synergy.com/arena-ex-s_en";
+  const durationSeconds=90,maxBatches=1000,maxChars=256*1024;
+  const configPattern=/^sha256:[0-9a-f]{64}$/;
+  const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const timestampPattern=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const no=error=>({ok:false,error});
+  function exactFields(o,keys) {
+    return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+  }
+  function isConfig(value) {return typeof value==="string"&&configPattern.test(value);}
+  function isBatch(b) {
+    if(!exactFields(b,["id","at","defenseWins","attackWins"])||typeof b.id!=="string"||!uuidPattern.test(b.id)||
+       typeof b.at!=="string"||!timestampPattern.test(b.at))return false;
+    const time=Date.parse(b.at);
+    return Number.isFinite(time)&&new Date(time).toISOString()===b.at&&Number.isInteger(b.defenseWins)&&Number.isInteger(b.attackWins)&&
+      b.defenseWins>=0&&b.attackWins>=0&&b.defenseWins+b.attackWins===10;
+  }
+  const sameBatch=(a,b)=>a.at===b.at&&a.defenseWins===b.defenseWins&&a.attackWins===b.attackWins;
+  function normalizeName(s) {
+    return s.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/['’ʼ]/g,"").replace(/[\p{P}\s]+/gu," ").trim();
+  }
+  function validSide(side) {
+    return Array.isArray(side)&&side.length===5&&Array.from(side).every(name=>typeof name==="string"&&name.length>0&&name.length<=90&&
+      !/[\u0000-\u001f\u007f<>]/.test(name)&&!!normalizeName(name))&&new Set(side.map(normalizeName)).size===5;
+  }
+  function parse(raw) {
+    if(typeof raw==="string"){
+      if(!raw.length||raw.length>maxChars)return no("Choose a result file of 256 KiB or less.");
+      try{raw=JSON.parse(raw);}catch{return no("The result file is not valid JSON.");}
+    }
+    if(!exactFields(raw,["schema","provider","page","durationSeconds","defense","attack","configId","batches"])||
+       raw.schema!==schema||raw.provider!==provider||raw.page!==page)return no("Choose an English Arena EX-S result file from the Atlas recorder.");
+    if(raw.durationSeconds!==durationSeconds)return no("Use the standard 90-second Arena EX-S setting.");
+    if(!isConfig(raw.configId))return no("The simulator configuration fingerprint is missing or invalid.");
+    if(!validSide(raw.defense)||!validSide(raw.attack))return no("The file needs five distinct English names in order on both sides.");
+    if(!Array.isArray(raw.batches)||raw.batches.length<1||raw.batches.length>maxBatches)return no("Import between 1 and 1,000 completed ten-trial batches at once.");
+    const seen=new Map(),batches=[];
+    for(const entry of raw.batches){
+      if(!isBatch(entry))return no("Each batch must have its original identifier, timestamp and ten completed outcomes.");
+      const b={id:entry.id.toLowerCase(),at:entry.at,defenseWins:entry.defenseWins,attackWins:entry.attackWins};
+      if(seen.has(b.id)&&!sameBatch(seen.get(b.id),b))return no("The file gives conflicting details for one batch.");
+      seen.set(b.id,b);batches.push(b);
+    }
+    return {ok:true,receipt:{schema,provider,page,durationSeconds,defense:raw.defense.slice(),attack:raw.attack.slice(),configId:raw.configId,batches}};
+  }
+  function check(duel,raw){
+    const checked=parse(raw?.ok===true&&raw.receipt?raw.receipt:raw);
+    if(!checked.ok)return checked;
+    const packet=duel?.handoff?.packet,units=window.ARENA_DATA?.units || [];
+    if(!packet?.attacker||!packet?.defender||!units.length)return no("Choose an available duel from this comparison.");
+    const names=new Map();
+    for(const u of units){
+      const canonical=normalizeName(u.name);
+      if(!names.has(canonical))names.set(canonical,new Set());
+      names.get(canonical).add(u.id);
+    }
+    for(const [role,side] of [["defense","defender"],["attack","attacker"]]){
+      for(let i=0;i<5;i++){
+        const s=packet[side].slots[i],target=checked.receipt[role][i];
+        const ids=names.get(normalizeName(target));
+        if(!s||ids?.size!==1||!ids.has(s.id))return no((role==="attack"?"Attacker":"Defender")+" P"+(i+1)+" does not match the selected Nikke and Favorite Item build.");
+      }
+    }
+    return checked;
+  }
+  window.ArenaTrialReceipts=Object.freeze({parse,check,isBatch,isConfig,sameBatch,maxBatches,maxChars});
+})();
+
+</script><script>
+/* Compare confirmed external simulator trials using the exact same matchup
+   worksheet shown by Battle Desk. Results live only in this tab. */
+(() => {
+  "use strict";
+
+  const providers = Object.freeze(["arenadoro","synergy-ex-s"]);
+  const durationSeconds = 90;
+  const storageName = "arena-atlas.defense-trials.v1";
+  const maxBatches = 512;
+  const sessionResults = new Map();
+  const seenBatches = new Map();
+  const receiptTools = window.ArenaTrialReceipts;
+  const keyPattern=/^[a-f0-9]{64}:(arenadoro|synergy-ex-s)$/;
+  let storage = null;
+  try { if(window.location?.protocol!=="file:")storage=window.sessionStorage; } catch { /* Memory-only tab. */ }
+  const baseId = id => typeof id === "string" ? id.replace(/-favorite-item$/,"") : "";
+  const permutations = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  const label = (value, fallback) => (typeof value === "string" && value.trim() ? value.trim() : fallback).slice(0,100);
+  const items = value => Array.isArray(value) ? value : [];
+  function counts(value) {
+    if (typeof value === "string" && /^\d+$/.test(value.trim())) value = Number(value.trim());
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+  function interval(wins,losses) {
+    const games=wins+losses,rate=wins/games,z=1.959963984540054,d=1+z*z/games;
+    const center=(rate+z*z/(2*games))/d;
+    const width=z*Math.sqrt(rate*(1-rate)/games+z*z/(4*games*games))/d;
+    return {wins,losses,games,rate,lower:Math.max(0,center-width),upper:Math.min(1,center+width)};
+  }
+  // Synchronous SHA-256 keeps an immediate save/reload reliable even on file:
+  // and lets persistent entries identify a build without storing its details.
+  const shaConstants=Uint32Array.from([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  function digest(text) {
+    const bytes=new TextEncoder().encode(text),padded=new Uint8Array(Math.ceil((bytes.length+9)/64)*64);
+    padded.set(bytes);padded[bytes.length]=128;
+    const view=new DataView(padded.buffer);view.setUint32(padded.length-4,bytes.length*8);
+    const hash=Uint32Array.from([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+    const rotate=(n,b)=>(n>>>b)|(n<<(32-b)),words=new Uint32Array(64);
+    for(let start=0;start<padded.length;start+=64){
+      for(let j=0;j<16;j++)words[j]=view.getUint32(start+j*4);
+      for(let j=16;j<64;j++){
+        const x=words[j-15],y=words[j-2];
+        words[j]=words[j-16]+(rotate(x,7)^rotate(x,18)^(x>>>3))+words[j-7]+(rotate(y,17)^rotate(y,19)^(y>>>10));
+      }
+      let [a,b,c,d,e,f,g,h]=hash;
+      for(let j=0;j<64;j++){
+        const first=h+(rotate(e,6)^rotate(e,11)^rotate(e,25))+((e&f)^(~e&g))+shaConstants[j]+words[j];
+        const second=(rotate(a,2)^rotate(a,13)^rotate(a,22))+((a&b)^(a&c)^(b&c));
+        h=g;g=f;f=e;e=(d+first)>>>0;d=c;c=b;b=a;a=(first+second)>>>0;
+      }
+      [a,b,c,d,e,f,g,h].forEach((value,i)=>{hash[i]+=value;});
+    }
+    return Array.from(hash,n=>n.toString(16).padStart(8,"0")).join("");
+  }
+  function persist() {
+    if(!storage)return;
+    try {
+      if(!sessionResults.size&&!seenBatches.size){storage.removeItem(storageName);return;}
+      const entries=Array.from(sessionResults,([key,s])=>s.receiptIds?[key,s.configId,[...s.receiptIds]]:[key,s.wins,s.losses]);
+      const batches=Array.from(seenBatches.values(),b=>[b.key,b.configId,b.id,b.at,b.defenseWins,b.attackWins]);
+      storage.setItem(storageName,JSON.stringify({version:2,entries,batches}));
+    }catch{
+      // Avoid resurrecting previously replaced or cleared counts on reload.
+      try {storage.removeItem(storageName);} catch { /* Storage is disabled. */ }
+      storage=null;
+    }
+  }
+  function restore() {
+    if(!storage)return;
+    try {
+      const raw=storage.getItem(storageName);
+      if(!raw)return;
+      if(raw.length>512*1024)throw Error();
+      const saved=JSON.parse(raw);
+      if(![1,2].includes(saved.version)||!Array.isArray(saved.entries)||saved.entries.length>maxBatches)throw Error();
+      if(saved.version===2){
+        if(!Array.isArray(saved.batches)||saved.batches.length>1000)throw Error();
+        const poisoned=new Set();
+        for(const row of saved.batches){
+          if(!Array.isArray(row)||row.length!==6||!receiptTools)continue;
+          const [key,configId,id,at,defenseWins,attackWins]=row,b={id,at,defenseWins,attackWins};
+          if(typeof key!=="string"||!keyPattern.test(key)||!key.endsWith(":synergy-ex-s")||
+             !receiptTools.isConfig(configId)||!receiptTools.isBatch(b)||id!==id.toLowerCase()||poisoned.has(id))continue;
+          const prior=seenBatches.get(id);
+          if(prior&&(prior.key!==key||prior.configId!==configId||!receiptTools.sameBatch(prior,b))){
+            poisoned.add(id);seenBatches.delete(id);
+          }else seenBatches.set(id,{...b,key,configId});
+        }
+      }
+      for(const entry of saved.entries){
+        if(!Array.isArray(entry)||entry.length!==3)continue;
+        const [key,w,l]=entry;
+        if(typeof key!=="string"||!keyPattern.test(key))continue;
+        if(saved.version===2&&receiptTools?.isConfig(w)&&Array.isArray(l)&&l.length&&l.length<=1000){
+          const ids=new Set(l);
+          if(ids.size!==l.length||!l.every(id=>seenBatches.get(id)?.key===key&&seenBatches.get(id)?.configId===w))continue;
+          sessionResults.set(key,receiptTotals(w,ids));
+        }else if(Number.isSafeInteger(w)&&Number.isSafeInteger(l)&&w>=0&&l>=0&&Number.isSafeInteger(w+l)&&w+l>0)
+          sessionResults.set(key,interval(w,l));
+      }
+    }catch{sessionResults.clear();seenBatches.clear();try {storage.removeItem(storageName);}catch{/* Memory-only tab. */}}
+  }
+  function receiptTotals(configId,receiptIds) {
+    let wins=0,losses=0;
+    for(const id of receiptIds){const b=seenBatches.get(id);wins+=b.defenseWins;losses+=b.attackWins;}
+    return {...interval(wins,losses),configId,receiptIds};
+  }
+  function makeRoom(key,commit) {
+    if(sessionResults.has(key)||sessionResults.size<maxBatches)return true;
+    for(const [old,s] of sessionResults)if(!s.receiptIds){if(commit)sessionResults.delete(old);return true;}
+    return false;
+  }
+  restore();
+  function clearSession() {
+    sessionResults.clear();seenBatches.clear();persist();
+    if(typeof window.dispatchEvent==="function")window.dispatchEvent(new Event("arena-trials-cleared"));
+  }
+  function compactSide(input,text) {
+    const builds=input.slots.map(s=>({id:s.id,cp:s.cp,cpKind:s.cpKind,level:s.level,skills:s.skillLevels,
+      core:s.core,maxAmmo:s.maxAmmo,favoritePhase:s.favoritePhase,chargeSpeed:s.overloadChargeSpeedPercent,
+      cube:s.plannedArenaCube?.name??null,cubeLevel:s.plannedArenaCube?.level??null,cubeAction:s.cubeAction,
+      equippedCube:s.equippedArenaCube?.name??null,equippedCubeLevel:s.equippedArenaCube?.level??null,equippedCubeState:s.equippedArenaCubeState}));
+    return {lineup:builds.map(slot=>slot.id),cp:input.cp,cpKind:input.cpKind,label:text,builds};
+  }
+  function signature(mode,attack,defense) {
+    // Role and exact P1–P5 IDs (including Favorite Item builds) are significant.
+    // Labels and aliases are deliberately excluded from the ledger.
+    return JSON.stringify([mode,attack.cp,attack.cpKind,attack.builds,defense.cp,defense.cpKind,defense.builds]);
+  }
+
+  function create({mode,plans=[],rivals=[],rows=[]} = {}) {
+    const size=mode==="rookie"?1:mode==="special"?3:0;
+    const errors=[],duels=[],byId=new Map(),byKey=new Map(),planList=[];
+    const known=new Set((window.ARENA_DATA?.units||[]).map(u=>u.id));
+    const owned=new Set(items(rows).map(r=>baseId(r?.id||r)));
+    const available=window.ArenaSimHandoff?.build;
+    if (!size) errors.push("Trial comparison supports Rookie and Special Arena.");
+    if (!available || !known.size) errors.push("The matchup worksheet or unit catalog is unavailable.");
+    function valid(team) {
+      return Array.isArray(team?.lineup)&&team.lineup.length===5&&team.lineup.every(id=>known.has(id))&&
+        new Set(team.lineup.map(baseId)).size===5;
+    }
+    function invalidCP(team) {
+      return team?.cp!=null && (!Number.isSafeInteger(team.cp)||team.cp<=0||team.cp>4999999995);
+    }
+    const rivalGroups=[];
+    items(rivals).slice(0,3).forEach((r,ri)=>{
+      if (!r || !size) return;
+      const lanes=Array(size).fill(null),duplicateLanes=new Set();
+      for(const [i,t] of items(r.teams).entries()) {
+        if(!t)continue;
+        const lane=t.lane??i+1;
+        if(!Number.isInteger(lane)||lane<1||lane>size||!valid(t)||invalidCP(t))continue;
+        if(lanes[lane-1])duplicateLanes.add(lane);
+        else lanes[lane-1]=t;
+      }
+      duplicateLanes.forEach(lane=>{lanes[lane-1]=null;});
+      const observed=lanes.filter(Boolean);
+      if(!observed.length)return;
+      const distinct=new Set(observed.flatMap(t=>t.lineup.map(baseId))).size===observed.length*5;
+      rivalGroups.push({rivalIndex:ri,label:label(r.label,"Rival "+(ri+1)),source:r.source==="defense"?"defense":"attack",
+        priority:r.priority==="frequent"?"frequent":"normal",lanes,scouted:observed.length,distinct});
+    });
+    function buildDuel(a,d,assignments,defLane,attackLane,group,pIndex) {
+      const transfer=available({mode,lane:defLane,
+        attacker:{...a,cpKind:a.cpKind||"recorded",cpSource:a.cpSource||"manual"},
+        defender:{...d,rows:items(rows),assignments,cpKind:d.cpKind||"unspecified"}});
+      if(!transfer.ready)return null;
+      const attack=compactSide(transfer.packet.attacker,group.label);
+      const defense=compactSide(transfer.packet.defender,label(d.name,"Defense "+defLane));
+      const key=signature(mode,attack,defense);
+      let duel=byKey.get(key);
+      if(!duel){
+        const id="duel-"+digest(key);
+        duel={id,attack,defense,durationSeconds,handoff:transfer,refs:[]};
+        byKey.set(key,duel);byId.set(id,duel);duels.push(duel);
+      }
+      duel.refs.push({planIndex:pIndex,rivalIndex:group.rivalIndex,defenseLane:defLane,attackLane});
+      return duel.id;
+    }
+    if(size&&available&&known.size)items(plans).forEach((p,index)=>{
+      const teams=items(p?.teams);
+      const validTeam=teams.length===size&&teams.every(t=>valid(t)&&!invalidCP(t)&&
+        (!owned.size||t.lineup.every(id=>owned.has(baseId(id)))))&&new Set(teams.flatMap(t=>t.lineup.map(baseId))).size===size*5;
+      const groups=rivalGroups.map(r=>{
+        const grid=Array.from({length:size},(_,i)=>r.lanes.map((a,j)=>validTeam&&a ?
+          buildDuel(a,teams[i],p.cubes?.squads?.[i],i+1,j+1,r,index) : null));
+        return {rivalIndex:r.rivalIndex,label:r.label,source:r.source,priority:r.priority,scouted:r.scouted,
+          expectedLanes:size,distinct:r.distinct,grid};
+      });
+      const duelIds=[...new Set(groups.flatMap(g=>g.grid.flat().filter(Boolean)))];
+      planList.push({id:"option-"+(index+1),index,name:label(p?.name,"Option "+(index+1)),valid:validTeam,groups,duelIds});
+    });
+
+    function get(id,provider) {
+      if(!byId.has(id)||!providers.includes(provider))return null;
+      const record=sessionResults.get(id.slice(5)+":"+provider);
+      if(!record)return null;
+      const {receiptIds,...stats}=record;
+      return {...stats,method:receiptIds?"receipt":"manual",batchCount:receiptIds?.size??null,configId:stats.configId??null,
+        durationSeconds:provider==="synergy-ex-s"?durationSeconds:null};
+    }
+    function record(id,provider,observed) {
+      if(!byId.has(id)||!providers.includes(provider))return {ok:false,error:"Choose a listed matchup and a supported trial source."};
+      const wins=counts(observed?.wins),losses=counts(observed?.losses);
+      if(provider==="synergy-ex-s"&&observed?.durationSeconds!=null&&counts(observed.durationSeconds)!==durationSeconds)
+        return {ok:false,error:"Use a 90-second Arena EX-S battle for this comparison."};
+      if(wins===null||losses===null||wins+losses===0||!Number.isSafeInteger(wins+losses))
+        return {ok:false,error:"Enter whole defending wins and losses covering at least one completed trial."};
+      const key=id.slice(5)+":"+provider;
+      if(sessionResults.get(key)?.receiptIds)return {ok:false,error:"Clear the imported result before entering manual totals."};
+      if(!makeRoom(key,true))return {ok:false,error:"This tab’s result ledger is full. Clear a result to make space."};
+      const stat=interval(wins,losses);
+      sessionResults.delete(key);
+      sessionResults.set(key,stat);
+      persist();
+      return {ok:true,...stat};
+    }
+    function clear(id,provider) {
+      if(!byId.has(id)||!providers.includes(provider))return false;
+      const removed=sessionResults.delete(id.slice(5)+":"+provider);
+      if(removed)persist();
+      return removed;
+    }
+    function handleReceipt(id,raw,commit){
+      const fail=error=>({ok:false,error});
+      if(!byId.has(id)||!receiptTools)return fail("Choose an available duel and a supported result file.");
+      const checked=receiptTools.check(byId.get(id),raw);
+      if(!checked.ok)return checked;
+      const {configId,batches}=checked.receipt,key=id.slice(5)+":synergy-ex-s",old=sessionResults.get(key);
+      if(old&&!old.receiptIds)return fail("Clear this duel’s manual EX-S result before importing batches.");
+      if(old&&old.configId!==configId)return fail("These batches use different simulator settings. Clear the previous result before switching configurations.");
+      for(const saved of seenBatches.values())if(saved.configId===configId&&saved.key!==key)
+        return fail("This simulator setup was previously used for another account matchup. Recheck both teams, CP and builds before recording again.");
+      const activeIds=new Set(old?.receiptIds),newBatches=new Map();
+      let duplicates=0,added=0,wins=old?.wins||0,losses=old?.losses||0;
+      for(const b of batches){
+        const prior=seenBatches.get(b.id)||newBatches.get(b.id);
+        if(prior&&(prior.key!==key||prior.configId!==configId||!receiptTools.sameBatch(prior,b)))
+          return fail("An existing batch identifier has inconsistent outcomes, settings or account matchup. No trials were imported.");
+        if(!prior)newBatches.set(b.id,{...b,key,configId});
+        if(activeIds.has(b.id)){duplicates++;continue;}
+        activeIds.add(b.id);added++;wins+=b.defenseWins;losses+=b.attackWins;
+      }
+      if(seenBatches.size+newBatches.size>receiptTools.maxBatches)return fail("This tab already tracks 1,000 simulator batches. Clear the trial session to start another.");
+      if(!makeRoom(key,commit))return fail("This tab’s result ledger is full. Clear a result to make space.");
+      if(commit&&added){
+        for(const [uuid,b] of newBatches)seenBatches.set(uuid,b);
+        sessionResults.set(key,{...interval(wins,losses),configId,receiptIds:activeIds});persist();
+      }
+      return {ok:true,method:"receipt",configId,added,duplicates,wins,losses,games:wins+losses,batchCount:activeIds.size};
+    }
+
+    function assessGroup(g,provider) {
+      const values=g.grid.map(row=>row.map(id=>get(id,provider)));
+      const cells=values.flat().filter(Boolean);
+      const total=size*size, tested=cells.length,available=g.grid.flat().filter(Boolean).length;
+      const complete=g.scouted===size&&g.distinct&&tested===total;
+      let score=null;
+      if(complete){
+        // For each legal opposing lane assignment take its middle lane's lower
+        // Wilson bound, then keep the opponent's least favorable assignment for us.
+        // This is a conservative comparison of individual lanes, not a series probability.
+        score=size===1?values[0][0].lower:Math.min(...permutations.map(permutation=>
+          permutation.map((attack,defense)=>values[defense][attack].lower).sort((a,b)=>a-b)[1]));
+      }
+      return {...g,total,tested,available,complete,score};
+    }
+    function rank(provider) {
+      if(!providers.includes(provider))return [];
+      const ranked=planList.map(p=>{
+        const groups=p.groups.map(g=>assessGroup(g,provider));
+        const complete=p.valid&&groups.length>0&&groups.every(g=>g.complete);
+        // Shared duels can appear in more than one observed rivalry; report each
+        // real simulator batch only once in the option's raw W/L totals.
+        const observed=p.duelIds.map(id=>get(id,provider)).filter(Boolean);
+        const wins=observed.reduce((n,r)=>n+r.wins,0),losses=observed.reduce((n,r)=>n+r.losses,0);
+        return {...p,groups,complete,comparable:complete,rank:null,score:complete?Math.min(...groups.map(g=>g.score)):null,
+          total:groups.reduce((n,g)=>n+g.total,0),available:groups.reduce((n,g)=>n+g.available,0),
+          tested:groups.reduce((n,g)=>n+g.tested,0),uniqueTested:observed.length,wins,losses,games:wins+losses};
+      }).sort((a,b)=>Number(b.complete)-Number(a.complete)||(a.complete?b.score-a.score:0)||a.index-b.index);
+      const completed=ranked.filter(p=>p.complete).length;
+      ranked.forEach((p,i)=>{
+        p.canCompare=p.complete&&completed>=2;
+        if(p.canCompare)p.rank=i>0&&p.score===ranked[i-1].score?ranked[i-1].rank:i+1;
+      });
+      return ranked;
+    }
+    function next(provider,{planId}={}) {
+      if(!providers.includes(provider))return null;
+      const pool=duels.filter(d=>!planId||d.refs.some(r=>planList[r.planIndex]?.id===planId));
+      if(!pool.length)return null;
+      const candidates=pool.map(duel=>{
+        const trials=get(duel.id,provider);
+        const related=duel.refs.filter(ref=>!planId||planList[ref.planIndex]?.id===planId);
+        let weight=0;
+        for(const ref of related){
+          const group=rivalGroups.find(g=>g.rivalIndex===ref.rivalIndex);
+          weight+=(group.priority==="frequent"?1.5:1)*(group.source==="attack"?1:.7);
+        }
+        return {duel,trials,weight};
+      }).sort((a,b)=>Number(!!a.trials)-Number(!!b.trials)||
+        (a.trials&&b.trials?(b.trials.upper-b.trials.lower)-(a.trials.upper-a.trials.lower):0)||b.weight-a.weight);
+      const first=candidates[0];
+      return {duelId:first.duel.id,duel:first.duel,status:first.trials?"refine":"untested",
+        reason:first.trials?"This measured pairing has the widest 95% Wilson interval.":"This untested pairing covers the most weighted rival and option slots."};
+    }
+    return {mode,providers,durationSeconds,plans:planList,duels,errors,record,get,clear,rank,next,
+      previewReceipt:(id,raw)=>handleReceipt(id,raw,false),importReceipt:(id,raw)=>handleReceipt(id,raw,true)};
+  }
+  window.ArenaTrialComparison=Object.freeze({create,providers,durationSeconds,clearSession});
+})();
+
+</script><script>
+// Three examples from NIKKE Synergy's public Arena Counter Teams report (November 17, 2026).
+// The provider reports each team's baseline wins across 20 attacks and 20 defenses.
+(() => {
+  "use strict";
+
+  const sourceUrl = "https://nikke-synergy.com/arena-matchups_en";
+  const settings = "90-second battles. Each Nikke used Core +7, an SR Lv.15 doll, 10/10/10 skills, best gear without Overload lines and a Lv.15 damage-reduction cube.";
+  // Pin the tested P1–P5 orders. Newer variants of the same family have different results.
+  const teams = [
+    {label:"Moran (Favorite Item)", ids:["moran-favorite-item", "noise", "neon-vision-eye", "noah", "jackal"]},
+    {label:"Trina + Sakura", ids:["trina", "sakura", "rumani", "laplace-ultimate-hero", "centi-favorite-item"]},
+    {label:"Anis: Star + Liberalio", ids:["anis-star", "blanc", "biscuit", "liberalio", "mihara-bonding-chain"]},
+    {label:"Trina + Soda", ids:["soda", "centi-favorite-item", "trina", "laplace-ultimate-hero", "jackal"]},
+    {label:"Fast Nayuta (Emilia)", ids:["nayuta", "helm-favorite-item", "emilia", "snow-white-heavy-arms", "label"]}
+  ];
+  const byLineup = new Map(teams.map(team => [team.ids.join("|"), team]));
+  const [moran, trina, anis, soda, nayuta] = teams;
+
+  // Both baseline numerators are printed in the respective team sections. The
+  // second scenario changes the gear of the first named team only. These are
+  // separate batches and the source does not publish per-role wins for them.
+  const comparisons = [
+    {first:moran, second:anis, firstWins:6, secondWins:34, tunedWins:38,
+      change:"Give P1 Moran (Favorite Item) and P5 Jackal four Stage 15 DEF lines each."},
+    {first:trina, second:anis, firstWins:3, secondWins:37, tunedWins:40,
+      change:"Switch P5 Centi (Favorite Item) to Quantum Cube."},
+    {first:soda, second:nayuta, firstWins:19, secondWins:21, tunedWins:40,
+      change:"Give P3 Trina and P5 Jackal four Stage 5 Charge Speed lines each."}
+  ];
+
+  function exactTeam(ids) {
+    if (!Array.isArray(ids) || ids.length !== 5 || !ids.every(id => typeof id === "string" && /^[a-z0-9-]+$/.test(id))) return null;
+    return byLineup.get(ids.join("|")) || null;
+  }
+
+  function lookup(attackerIds, defenderIds) {
+    const attacker = exactTeam(attackerIds);
+    const defender = exactTeam(defenderIds);
+    if (!attacker || !defender) return null;
+    const record = comparisons.find(r => (r.first === attacker && r.second === defender) ||
+      (r.first === defender && r.second === attacker));
+    if (!record) return null;
+    const firstAttacks = record.first === attacker;
+    return {
+      source:"NIKKE Synergy · Arena EX-S", sourceUrl, asOf:"2026-11-17", settings,
+      roleScope:"combined", attackRuns:20, defenseRuns:20, total:40,
+      attackerLabel:attacker.label, defenderLabel:defender.label,
+      wins:firstAttacks ? record.firstWins : record.secondWins,
+      opponentWins:firstAttacks ? record.secondWins : record.firstWins,
+      tuned:{team:firstAttacks ? "attacker" : "defender", label:record.first.label,
+        wins:record.tunedWins, total:40, change:record.change}
+    };
+  }
+
+  window.ArenaPublishedTrials = {lookup};
+})();
+
+</script><script>
+/* Pair the simulator's rival attacker with one of the user's recommended defenses. */
+(() => {
+  'use strict';
+  const providers = {
+    arenadoro: {name:'ArenaDoro', url:'https://arenadoro.app/en'},
+    'synergy-ex-s': {name:'Arena EX-S', url:'https://nikke-synergy.com/arena-ex-s_en'}
+  };
+  const helperURL = 'https://naru-verse.github.io/arena-atlas/arena-atlas-exs-helper.zip';
+  const receiptSizeLimit = 250 * 1024;
+  const safe = text => String(text ?? '').replace(/[&<>"']/g, ch =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+  const number = n => Number.isFinite(n) ? n.toLocaleString('en-US') : '—';
+  const plural = (n,one,many) => n===1 ? one : many;
+  const button = (action,text,attributes='') => '<button type="button" class="bd-button" data-trial="'+action+'" '+attributes+'>'+safe(text)+'</button>';
+  function create({mode,plans,rivals,rows,units,onPlan}) {
+    const engine = window.ArenaTrialComparison;
+    if (!engine || !plans?.length || !rivals?.length) return null;
+    const board = engine.create({mode,plans,rivals,rows});
+    if (!board?.duels?.length) return null;
+    const byId = new Map(board.duels.map(d=>[d.id,d]));
+    const chosenDuels = new Map();
+    let source = 'arenadoro', activePlan = 0, host = null, listeners = null;
+    let message = '', showWorksheet = false;
+    const drafts = new Map();
+    const draftKey = duel => source + '/' + duel.id;
+    function saveDraft(duel, values) {
+      const key = draftKey(duel);
+      drafts.set(key,{...drafts.get(key),...values});
+    }
+
+    function optionsFor(plan) {
+      // The same exact duel can appear in more than one plan or under two aliases.
+      const options = [];
+      for (const [g,group] of plan.groups.entries()) {
+        for (const [d,row] of group.grid.entries()) {
+          for (const [a,id] of row.entries()) {
+            if (id && byId.has(id)) options.push({
+              key:g+'-'+d+'-'+a, duel:byId.get(id), defenseLane:d+1, attackLane:a+1, group,
+              text:mode==='special' ? 'Defense '+(d+1)+' vs '+group.label+' · Squad '+(a+1) : group.label
+            });
+          }
+        }
+      }
+      return options;
+    }
+    function selection() {
+      const plan = board.plans[activePlan];
+      if (!plan) return {};
+      const options = optionsFor(plan);
+      const selected = options.find(o=>o.key===chosenDuels.get(plan.id)) || options[0];
+      return {plan, options, selected};
+    }
+    function suggested(selected) {
+      const next = board.next?.(source);
+      if (!next) return null;
+      const current = board.plans[activePlan];
+      const plan = current.duelIds.includes(next.duelId) ? current :
+        board.plans.find(p=>p.duelIds.includes(next.duelId));
+      if (!plan) return null;
+      const item = selected.duel.id===next.duelId ? selected :
+        optionsFor(plan).find(option=>option.duel.id===next.duelId);
+      return item ? {plan,item,...next} : null;
+    }
+    function teamRow(title, side, cubes, defending) {
+      const cpKind = {general:'general CP',mixed:'mixed CP',unknown:'CP',arena:'Arena CP'}[side.cpKind] || 'CP';
+      const faces = side.lineup.map((id,i)=>{
+        const unit=units.get(id), c=cubes?.[i],
+          name=unit?.baseName || unit?.name || id;
+        const knownCube=c?.name;
+        const cubeText=knownCube ? c.name+(c.level?' Lv.'+c.level:'') :
+          c?.action==='empty' || c?.action==='remove' ? 'No cube' : 'Cube unknown';
+        return '<li><div class="trt-portrait">'+(unit?.portrait?'<img loading="lazy" src="'+safe(unit.portrait)+'" alt="">':'')+
+          '<span>P'+(i+1)+'</span>'+(unit?.favorite?'<i title="Favorite Item">FI</i>':'')+'</div><b>'+safe(name)+'</b>'+
+          (defending?'<small>'+((knownCube && c.icon)?'<img alt="" src="'+safe(c.icon)+'">':'')+safe(cubeText)+'</small>':'')+'</li>';
+      }).join('');
+      return '<div class="trt-team '+(defending?'trt-own':'trt-foe')+'"><header><b>'+safe(title)+'</b><span>'+
+        (side.cp ? number(side.cp)+' '+cpKind : 'CP unknown')+'</span></header><ol>'+faces+'</ol></div>';
+    }
+    function rankStrip(rank) {
+      const measured = rank.filter(r=>r.score!=null && r.complete);
+      const comparable = measured.length>1;
+      return '<div class="trt-ranking" role="group" aria-label="Compare recommended options">'+rank.map(r=>{
+        const active=r.index===activePlan;
+        let status=r.tested+'/'+r.total+' '+plural(r.total,'pairing','pairings')+' tested';
+        if (r.games) status+=' · '+r.wins+'W / '+r.losses+'L';
+        const score=comparable && r.score!=null ? '<small>#'+r.rank+' of tested options · score '+Math.round(r.score*100)+'/100</small>' : '';
+        return '<button type="button" data-trial="option" data-index="'+r.index+'" aria-pressed="'+active+'"><b>Option '+(r.index+1)+
+          '</b><span>'+safe(status)+'</span>'+score+'</button>';
+      }).join('')+'</div>';
+    }
+    function packetFor(selected) {
+      const duel=selected.duel;
+      if (duel.handoff) return duel.handoff;
+      return window.ArenaSimHandoff?.build({mode,lane:selected.defenseLane,
+        attacker:{lineup:duel.attack.lineup,rows:duel.attack.builds||[],cp:duel.attack.cp,cpKind:duel.attack.cp?'arena':'unknown',cpSource:'manual'},
+        defender:{lineup:duel.defense.lineup,rows,cp:duel.defense.cp,cpKind:duel.defense.cpKind,
+          assignments:plans[activePlan]?.cubes?.squads?.[selected.defenseLane-1]}});
+    }
+    function publishedPanel(duel) {
+      const ref=window.ArenaPublishedTrials?.lookup(duel.attack.lineup,duel.defense.lineup);
+      if (!ref) return '';
+      return '<details class="sc-matchups"><summary>Published reference · '+ref.total+' simulations</summary><p>'+
+        safe(ref.attackerLabel)+' won '+ref.wins+' and '+safe(ref.defenderLabel)+' won '+ref.opponentWins+
+        ' across '+ref.attackRuns+' attacks and '+ref.defenseRuns+' defenses. Separate win counts for each side are unavailable.</p><p>'+
+        safe(ref.settings)+'</p><p>'+safe(ref.tuned.change)+' In a separate batch, '+safe(ref.tuned.label)+' won '+ref.tuned.wins+
+        ' of '+ref.tuned.total+'.</p><p><a href="'+safe(ref.sourceUrl)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+
+        safe(ref.source)+' · '+safe(ref.asOf)+' ↗</a></p></details>';
+    }
+    function receiptPanel(duel,current) {
+      if (source!=='synergy-ex-s') return '';
+      const manual=!!current && current.method!=='receipt';
+      const draft=drafts.get(draftKey(duel));
+      const pending=draft?.receipt;
+      const preview=pending?.preview;
+      let review='';
+      if (pending?.error) review='<p class="trt-receipt-error" role="alert">'+safe(pending.error)+'</p>';
+      if (preview?.ok) {
+        const summary=number(preview.added)+' new '+plural(preview.added,'batch','batches')+
+          (preview.duplicates?' · '+number(preview.duplicates)+' already saved':'')+
+          '. Your total after import is '+number(preview.wins)+' defense wins / '+number(preview.losses)+' rival wins.';
+        review='<p class="trt-receipt-summary" role="status">'+safe(summary)+'</p>';
+        if (preview.added>0) review+='<label class="trt-confirm"><input type="checkbox" name="confirmReceipt" required'+(draft?.confirmReceipt?' checked':'')+'>'+
+          ' I checked both P1–P5 orders, equipment and settings against this 90-second matchup.</label>'+
+          '<button class="bd-primary" type="submit"'+(draft?.confirmReceipt?'':' disabled')+'>Add '+number(preview.added)+' '+plural(preview.added,'batch','batches')+'</button>';
+      }
+      return '<section class="trt-receipt"><div class="trt-receipt-head"><div><h3>Import EX-S results</h3>'+
+        '<p>Bring completed ten-fight batches back to this matchup with a helper receipt.</p></div>'+
+        '<a class="bd-button" href="'+helperURL+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Download desktop helper ↗</a></div>'+
+        '<details class="sc-matchups"><summary>Set up the helper in Chrome or Edge</summary><ol>'+
+        '<li>Unzip the helper. In desktop Chrome or Edge, open Extensions, turn on Developer mode, choose <b>Load unpacked</b>, and select the folder containing <b>manifest.json</b>.</li>'+
+        '<li>In English Arena EX-S, enter the teams and select <b>1m30s</b>. Choose <b>Run corrected speed &amp; estimate</b> if the report and ten-fight control are hidden.</li>'+
+        '<li>Open <b>Atlas · Arena EX-S trials</b> from your browser extensions, then start the page’s <b>🎲 ×10</b> and wait for it to finish. You can repeat after the cooldown. Select <b>Download result</b> in the helper and choose that JSON file here.</li>'+
+        '</ol><p>Manual entry below also works on mobile.</p></details>'+
+        (manual?'<p class="trt-receipt-summary">This matchup already has a manual total. Clear it below before importing receipts.</p>':
+          '<form class="trt-receipt-form" data-trial-receipt-form><label>Choose receipt JSON<input type="file" accept=".json,application/json" data-trial-receipt-file></label>'+
+          '<p class="trt-note">Read on this device. Previously saved batches are skipped.</p>'+review+'</form>')+
+        '</section>';
+    }
+    function render() {
+      if (!host) return;
+      const {plan,options,selected}=selection();
+      if (!selected) {host.replaceChildren();return;}
+      const provider=providers[source], rank=board.rank(source), ranking=rank.find(r=>r.index===activePlan);
+      const duel=selected.duel, current=board.get(duel.id,source), packet=packetFor(selected);
+      const missing=ranking && ranking.available<ranking.total;
+      const selectOptions=options.map(o=>'<option value="'+o.key+'"'+(o.key===selected.key?' selected':'')+'>'+
+        safe(o.text+(board.get(o.duel.id,source)?' · recorded':''))+'</option>').join('');
+      const cubeSlots=plans[activePlan]?.cubes?.squads?.[selected.defenseLane-1];
+      const recorded=current ? '<span class="trt-saved">Recorded · '+current.wins+'W / '+current.losses+'L</span>' : '';
+      const worksheet=showWorksheet && packet?.ready ?
+        '<label class="trt-worksheet">Matchup worksheet<textarea readonly rows="6" spellcheck="false">'+safe(packet.text)+'</textarea></label>' : '';
+      const savedTotal=current?.games || 0;
+      const draft=drafts.get(draftKey(duel)), more=suggested(selected);
+      const nextLabel=more ? (more.status==='refine'?'Suggest a retest':'Next suggested test')+' · Option '+(more.plan.index+1) : '';
+      host.innerHTML='<section class="sc-rival trt-panel" aria-label="Simulation trials"><div class="trt-top"><div><h2>Simulation trials</h2>'+
+        '<p>Test the recommended defenses against your scouted rivals and compare the results.</p></div>'+
+        '<label>Simulator<select data-trial-source>'+Object.entries(providers).map(([k,p])=>'<option value="'+k+'"'+(k===source?' selected':'')+'>'+safe(p.name)+'</option>').join('')+'</select></label></div>'+
+        rankStrip(rank)+(missing?'<p class="trt-note">Add the missing rival squads to compare all nine Special Arena pairings per rival.</p>':'')+
+        '<div class="trt-choose"><label>Option '+(activePlan+1)+' · Matchup<select data-trial-duel>'+selectOptions+'</select></label>'+
+        (more ? button('next',nextLabel):'')+'</div>'+
+        '<div class="trt-pair">'+teamRow('Rival attack · '+selected.group.label,duel.attack,null,false)+
+        teamRow('Your defense · Squad '+selected.defenseLane,duel.defense,cubeSlots,true)+'</div>'+
+        (selected.group.source==='defense'?'<p class="trt-note">The rival lineup comes from a posted defense. This trial uses it as a possible attack.</p>':'')+
+        '<div class="trt-actions">'+(source==='arenadoro' && packet?.arenaDoroStudy ? button('export','Download ArenaDoro setup'):'')+
+        '<a class="bd-button" href="'+provider.url+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open '+safe(provider.name)+' ↗</a>'+
+        (packet?.ready?button('worksheet',showWorksheet?'Hide worksheet':'Show matchup worksheet','aria-expanded="'+showWorksheet+'"'):'')+'</div>'+worksheet+
+        '<p class="trt-note">'+(source==='arenadoro'?'Import the setup and select supported cubes. ArenaDoro’s guide lists eight cube types at Lv.15.':'Set 1 = your defense, Set 2 = rival attack. Set the duration to 90 seconds. Slots marked “Skill not yet” omit that Nikke’s skill effects.')+' The simulator link opens without your lineup.</p>'+
+        publishedPanel(duel)+receiptPanel(duel,current)+
+        (current?.method==='receipt' ?
+        '<div class="trt-entry"><h3>Imported simulator results</h3><span class="trt-saved">'+number(current.batchCount)+' saved '+plural(current.batchCount,'batch','batches')+' · '+number(current.wins)+' defense wins / '+number(current.losses)+' rival wins</span><p>Clear these receipts to start a fresh manual total.</p><div>'+button('clear','Clear result')+'</div></div>' :
+        '<form data-trial-form class="trt-entry"><div><h3>Record simulator results</h3><p>Enter cumulative wins for each side from '+safe(provider.name)+'.'+(savedTotal?' Saving replaces the '+savedTotal+' recorded '+plural(savedTotal,'trial','trials')+'.':'')+'</p></div>'+
+        '<label class="trt-confirm"><input type="checkbox" name="sameSetup" required'+(draft?.sameSetup?' checked':'')+'> I used these positions, CP and supported builds, with simulator defaults for unknown values.'+
+        (source==='synergy-ex-s'?' I entered only completed wins from the 90-second setup.':'')+'</label>'+
+        (source==='synergy-ex-s'?'<p class="trt-note">Leave an undecided run out of the totals. A damage lead in the 19-second preview cannot establish a winner.</p>':'')+
+        '<div class="trt-inputs"><label>Your defense wins<input type="number" name="defenseWins" min="0" step="1" inputmode="numeric" required placeholder="0" value="'+safe(draft?.defenseWins ?? current?.wins ?? '')+'"></label>'+
+        '<label>Rival attack wins<input type="number" name="attackWins" min="0" step="1" inputmode="numeric" required placeholder="0" value="'+safe(draft?.attackWins ?? current?.losses ?? '')+'"></label>'+
+        '<button type="submit" class="bd-primary">Save result</button>'+(current?button('clear','Clear result'):'')+'</div>'+recorded+'</form>')+
+        '<p class="trt-status" role="status">'+safe(message)+'</p>'+
+        '<details class="sc-matchups"><summary>How the comparison works</summary><p>Start each batch in the simulator. Enter the completed score here, or import a receipt from Arena EX-S. Saved scores survive a reload in this tab when browser session storage is available.</p><p>Keep lineup order, equipment, settings and defaults for unknown rival builds consistent across runs. If those conditions change, clear the old total and start a fresh batch.</p><p>Ranked options need a result for each rival pairing. The conservative score accounts for sample size and the least favorable rival. Special Arena compares individual lanes across possible assignments.</p><p><a href="https://arenadoro.app/article/fixed-inputs" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ArenaDoro defaults ↗</a> · <a href="https://nikke-synergy.com/arena-ex-s_en" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Arena EX-S skill coverage ↗</a></p></details></section>';
+    }
+    function download(file) {
+      const url=URL.createObjectURL(new Blob([file.json],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download=file.filename;document.body.appendChild(a);a.click();a.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+    function syncMessage(text) {
+      message=text;
+      const status=host?.querySelector('.trt-status');
+      if (status) status.textContent=text;
+    }
+    function act(event) {
+      const el=event.target.closest('[data-trial]');
+      if (!el || !host?.contains(el)) return;
+      const {selected}=selection();
+      if (!selected) return;
+      const action=el.dataset.trial;
+      if (action==='option') {
+        const index=Number(el.dataset.index);
+        if (!board.plans[index] || index===activePlan) return;
+        message='';showWorksheet=false;onPlan(index);return;
+      }
+      if (action==='next') {
+        const next=suggested(selected);
+        if (!next) return;
+        message='Option '+(next.plan.index+1)+' · '+(next.reason || 'Suggested matchup selected.');
+        if (next.plan.index===activePlan && next.item.key===selected.key) {syncMessage(message);return;}
+        chosenDuels.set(next.plan.id,next.item.key);
+        showWorksheet=false;
+        if (next.plan.index===activePlan) render(); else onPlan(next.plan.index);
+        return;
+      }
+      if (action==='export') {
+        const file=packetFor(selected)?.arenaDoroStudy;
+        if (file) {download(file);syncMessage('Setup downloaded. Confirm both roles and cubes in the simulator.');}
+      }
+      if (action==='worksheet') {showWorksheet=!showWorksheet;message='';render();}
+      if (action==='clear') {board.clear(selected.duel.id,source);drafts.delete(draftKey(selected.duel));message='Result cleared for this matchup and simulator.';render();}
+    }
+    async function readReceipt(input) {
+      const {selected}=selection();
+      const file=input.files?.[0];
+      if (!file || !selected || source!=='synergy-ex-s') return;
+      const id=selected.duel.id;
+      const visible=()=>host?.contains(input) && input.files?.[0]===file && source==='synergy-ex-s' && selection().selected?.duel.id===id;
+      saveDraft(selected.duel,{receipt:null,confirmReceipt:false});
+      const oldSave=input.form?.querySelector('[type="submit"]');
+      if(oldSave) oldSave.disabled=true;
+      let payload, preview, error;
+      if (file.size>receiptSizeLimit) error='Choose an EX-S receipt no larger than 250 KB.';
+      else if (typeof board.previewReceipt!=='function' || typeof board.importReceipt!=='function') error='This copy cannot read helper receipts. Update Atlas or enter the completed wins manually.';
+      else {
+        try {
+          payload=JSON.parse(await file.text());
+          if (!visible()) return;
+          preview=board.previewReceipt(id,payload);
+          if (!preview?.ok) error=preview?.error || 'This file does not match the selected duel.';
+        } catch {error='Choose a valid JSON result file downloaded from the EX-S helper.';}
+      }
+      if (!visible()) return;
+      saveDraft(selected.duel,{receipt:error ? {id,error} : {id,preview,payload},confirmReceipt:false});
+      render();
+      const focus = host?.querySelector('[name="confirmReceipt"]') || host?.querySelector('[data-trial-receipt-file]');
+      focus?.focus({preventScroll:true});
+    }
+    function rememberInput(event) {
+      const field=event.target;
+      if (!['defenseWins','attackWins','sameSetup','confirmReceipt'].includes(field.name)) return;
+      const {selected}=selection();
+      if (selected) saveDraft(selected.duel,{[field.name]:field.type==='checkbox'?field.checked:field.value});
+    }
+    function change(event) {
+      rememberInput(event);
+      if (event.target.matches('[data-trial-receipt-file]')) {readReceipt(event.target);return;}
+      if (event.target.matches('[name="confirmReceipt"]')) {
+        const submitButton=event.target.form?.querySelector('[type="submit"]');
+        if(submitButton) submitButton.disabled=!event.target.checked;
+        return;
+      }
+      if (event.target.matches('[data-trial-source]') && providers[event.target.value]) {
+        source=event.target.value;message='';showWorksheet=false;render();
+      }
+      if (event.target.matches('[data-trial-duel]')) {
+        const {plan,options}=selection(), key=event.target.value;
+        if (options.some(o=>o.key===key)) {chosenDuels.set(plan.id,key);message='';showWorksheet=false;render();}
+      }
+    }
+    function submit(event) {
+      if (event.target.matches('[data-trial-receipt-form]')) {
+        event.preventDefault();
+        const {selected}=selection(), f=event.target;
+        const pendingReceipt=selected && drafts.get(draftKey(selected.duel))?.receipt;
+        if (!selected || source!=='synergy-ex-s' || pendingReceipt?.id!==selected.duel.id ||
+            !pendingReceipt.preview?.ok || !pendingReceipt.preview.added || !f.elements.confirmReceipt?.checked || !f.reportValidity()) return;
+        const saved=board.importReceipt(selected.duel.id,pendingReceipt.payload);
+        if (saved?.ok) drafts.delete(draftKey(selected.duel));
+        message=saved?.ok
+          ? 'Added '+number(saved.added)+' '+plural(saved.added,'batch','batches')+'. Your total is '+number(saved.wins)+' defense wins / '+number(saved.losses)+' rival wins.'
+          : saved?.error || 'The receipt could not be added.';
+        render();
+        return;
+      }
+      if (!event.target.matches('[data-trial-form]')) return;
+      event.preventDefault();
+      const f=event.target,{selected}=selection();
+      if (!selected || !f.reportValidity()) return;
+      const observed={wins:f.elements.defenseWins.valueAsNumber,losses:f.elements.attackWins.valueAsNumber};
+      if (source==='synergy-ex-s') observed.durationSeconds=90;
+      const out=board.record(selected.duel.id,source,observed);
+      if (!out.ok) {syncMessage(out.error || 'Check the number of wins for each side.');return;}
+      drafts.delete(draftKey(selected.duel));
+      message='Saved for this matchup in '+providers[source].name+'.';render();
+    }
+    function detach() {listeners?.abort();listeners=null;host=null;}
+    function show(target, index) {
+      detach();host=target;activePlan=index;
+      if (!host) return;
+      listeners=new AbortController();
+      const opts={signal:listeners.signal};
+      host.addEventListener('input',rememberInput,opts);
+      host.addEventListener('click',act,opts);host.addEventListener('change',change,opts);host.addEventListener('submit',submit,opts);
+      window.addEventListener('arena-trials-cleared',()=>{message='Saved simulator trials cleared.';showWorksheet=false;drafts.clear();render();},opts);
+      render();
+    }
+    return {show,detach};
+  }
+  window.ArenaTrialUI=Object.freeze({create});
 })();
 
 </script><script>
