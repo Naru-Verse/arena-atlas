@@ -1502,6 +1502,10 @@ html[data-edition='offline'] [data-install-atlas] {
   margin-top: 0;
 }
 
+.sc-restore { border-color:var(--coral); margin-bottom:16px; }
+.sc-restore ul { padding-left:1.2em; margin:9px 0; font-size:.88rem; }
+.sc-restore p { margin:8px 0; }
+
 </style>
   <style>
 .sx-explorer {
@@ -6156,7 +6160,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
 })();
 
 </script><script>
-/* One in-memory scouting notebook per Arena mode. Only confirmed unit IDs and optional squad CP return from the editor. */
+/* One tab-scoped scouting notebook per Arena mode. Only confirmed observations are stored. */
 (() => {
   "use strict";
 
@@ -6164,6 +6168,67 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   const active = new WeakMap();
   const rival = () => ({label:"",source:"attack",priority:"normal",teams:[]});
   const fresh = () => ({rivals:[rival()]});
+  const storeKey = mode => "arena-atlas.scouting.v1." + mode;
+  const unitList = (value,mode) => {
+    const list = Array.isArray(value) ? value : value?.[mode];
+    return Array.isArray(list) ? list.filter(id=>typeof id==="string") : [];
+  };
+  // The fragment can reproduce observations without putting an account or alias in the link.
+  function pack(rivals) {
+    return rivals.filter(r=>r.teams.some(Boolean)).map(r=>{
+      const flags=(r.source==="defense"?"d":"a")+(r.priority==="frequent"?"f":"n");
+      const lanes=r.teams.flatMap((t,i)=>t ? [[i+1,t.cp||0,...t.lineup].join(",")] : []);
+      return [flags,...lanes].join(".");
+    }).join("~");
+  }
+  function unpack(value,units,maxTeams) {
+    if (!value || value.length>3500) return null;
+    const records=value.split("~");
+    if (records.length>3) return null;
+    const rivals=[];
+    for (const record of records) {
+      const [flags,...lanes]=record.split(".");
+      if (!/^[ad][fn]$/.test(flags) || !lanes.length || lanes.length>maxTeams) return null;
+      const r=rival();
+      r.source=flags[0]==="d"?"defense":"attack";
+      r.priority=flags[1]==="f"?"frequent":"normal";
+      for (const lane of lanes) {
+        const [index,power,...lineup]=lane.split(",");
+        if (!/^[1-3]$/.test(index) || +index>maxTeams || r.teams[+index-1] || !/^\d{1,9}$/.test(power) ||
+            lineup.length!==5 || lineup.some(id=>!units.has(id)) || new Set(lineup.map(id=>id.replace(/-favorite-item$/,""))).size!==5) return null;
+        r.teams[+index-1]={lineup,cp:+power||null};
+      }
+      rivals.push(r);
+    }
+    return {rivals};
+  }
+  function restore(mode,units) {
+    const empty=fresh();
+    try {
+      const saved=JSON.parse(window.sessionStorage.getItem(storeKey(mode)) || "null");
+      if (saved?.version!==1 || !Array.isArray(saved.rivals)) return empty;
+      const rivals=[];
+      for (const raw of saved.rivals.slice(0,3)) {
+        if (!raw || typeof raw!=="object") continue;
+        const r=rival();
+        if(typeof raw.label==="string") r.label=raw.label.slice(0,40);
+        if(raw.source==="defense") r.source="defense";
+        if(raw.priority==="frequent") r.priority="frequent";
+        (Array.isArray(raw.teams)?raw.teams:[]).slice(0,mode==="rookie"?1:3).forEach((team,p)=>{
+          const ids=team?.lineup;
+          if (!Array.isArray(ids) || ids.length!==5 || ids.some(id=>!units.has(id)) || new Set(ids.map(id=>id.replace(/-favorite-item$/,""))).size!==5) return;
+          const cp=Number.isSafeInteger(team.cp) && team.cp>0 && team.cp<=999999999 ? team.cp : null;
+          r.teams[p]={lineup:ids,cp};
+        });
+        rivals.push(r);
+      }
+      return rivals.length ? {rivals} : empty;
+    } catch {return empty;}
+  }
+  function save(mode,state) {
+    try {window.sessionStorage.setItem(storeKey(mode),JSON.stringify({version:1,rivals:state.rivals}));}
+    catch { /* The in-memory notebook stays usable when a browser blocks storage. */ }
+  }
   const escape = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
   const number = value => Number.isFinite(value) ? value.toLocaleString("en-US") : "—";
   const validCount = n => Number.isInteger(n) && n >= 0;
@@ -6178,8 +6243,19 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     const mode = ctx.mode === "special" ? "special" : "rookie";
     const maxTeams = mode === "special" ? 3 : 1;
     const units = new Map((data.units || []).map(u=>[u.id,u]));
-    if (!drafts.has(mode)) drafts.set(mode,fresh());
+    if (!drafts.has(mode)) drafts.set(mode,restore(mode,units));
     let state=drafts.get(mode), feedback="", result=null, selected=0, busy=false, live=true;
+    const location=window.location;
+    const urlParams=new URLSearchParams(location?.hash?.split("?")[1] || "");
+    let linked=urlParams.get("mode")===mode ? unpack(urlParams.get("scout"),units,maxTeams) : null;
+    if (linked && pack(state.rivals)===pack(linked.rivals)) linked=null;
+    function linkedPanel() {
+      if (!linked) return "";
+      const n=linked.rivals.length;
+      const roster=linked.rivals.map(r=>r.teams.filter(Boolean).map(t=>t.lineup.map(name).join(" · ")+(t.cp?" ("+number(t.cp)+" CP)":"")).join(" / "));
+      return '<section class="sc-rival sc-restore"><h3>Restore '+n+' '+(n===1?'rival':'rivals')+'</h3><ul>'+roster.map(t=>'<li>'+escape(t)+'</li>').join("")+'</ul>'+
+        (count()?'<p>Using this link will replace the scouting notes for this mode in this tab.</p>':'')+button("restore-link","Use these rivals","","bd-primary")+'</section>';
+    }
     const name = id => units.get(id)?.baseName || units.get(id)?.name || id;
     const label = (r,i) => r.label.trim() || defaultLabel(i);
     const count = () => state.rivals.reduce((n,r)=>n+r.teams.filter(Boolean).length,0);
@@ -6251,15 +6327,16 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         button("close","Back to Battle desk","","bd-link")+'</div>'+
         '<details class="sc-capture-guide"><summary>What to capture</summary><p>Open a recent loss in Arena battle history. Capture the rival’s five attacking portraits from P1 to P5 and add their squad CP if visible. A posted defense is also usable as a proxy.'+
           (maxTeams===3?' In Special Arena, add any of the three squads you know.':'')+' Screenshots stay in the local editor.</p></details>'+
-        '<div class="sc-rivals">'+state.rivals.map(rivalCard).join("")+'</div><div class="sc-wizard-actions">'+
+        linkedPanel()+'<div class="sc-rivals">'+state.rivals.map(rivalCard).join("")+'</div><div class="sc-wizard-actions">'+
         (state.rivals.length<3?button("add-rival","Add another rival"):'')+
+        (count() && location?.protocol==="https:" ? button("copy-link","Copy lineup link","","bd-link") : '')+
         button("clear","Clear all scouting notes","","bd-link")+'</div>'+
         '<div class="bd-solve"><div><h3>Compare defenses</h3><p role="status" data-scout-summary></p></div>'+
         button("calculate",busy?"Comparing…":"Find defenses",(!ownCount || !count() || busy?'disabled':''),"bd-primary")+'</div>'+
         (!ownCount?'<p class="sc-hint">Import your roster in the Battle desk to calculate your defense.</p>':'')+results()+'</section>';
       updateSummary();
     }
-    const invalidate = () => {result=null;selected=0;feedback="";};
+    const invalidate = () => {result=null;selected=0;feedback="";save(mode,state);};
     function edit(r,p) {
       if (!ctx.editTeam) return;
       const i=state.rivals.indexOf(r);
@@ -6282,8 +6359,8 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         if (!live) return;
         try {
           const prefs=window.ArenaRosterPrefs?.get(mode) || {};
-          const include=ctx.include || prefs.include || [];
-          const exclude=[...new Set([...(ctx.exclude || []),...(ctx.reserved || []),...(prefs.exclude || [])])];
+          const include=unitList(ctx.include || prefs.include,mode);
+          const exclude=[...new Set([...unitList(ctx.exclude,mode),...unitList(ctx.reserved,mode),...unitList(prefs.exclude,mode)])];
           const rivals=state.rivals.map((r,i)=>({label:label(r,i),source:r.source,priority:r.priority,teams:r.teams.map(t=>({lineup:t.lineup.slice(),cp:t.cp}))})).filter(r=>r.teams.some(Boolean));
           result=await window.ArenaScoutPlanner.plan(data,ctx.rows || [],{mode,rivals,include,exclude,overrides:ctx.overrides || {},complete:!!ctx.complete || !!ctx.confirmedRoster,otherSquads:ctx.otherSquads || []});
           feedback=result?.error || "";selected=0;
@@ -6291,10 +6368,23 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         finally {busy=false;render();if (live) host.querySelector(".sc-results, .sc-empty")?.scrollIntoView({block:"start"});}
       },0);
     }
-    function click(event) {
+    async function click(event) {
       const target=event.target.closest("[data-scout]");
       if (!target || !host.contains(target)) return;
       const action=target.dataset.scout, i=Number(target.dataset.r), p=Number(target.dataset.p), r=state.rivals[i];
+      if (action==="restore-link" && linked) {
+        state=linked;linked=null;drafts.set(mode,state);
+        invalidate();
+        try { const url=new URL(location.href);url.hash="companion?task=defense&mode="+mode;window.history.replaceState(window.history.state,"",url); } catch {}
+        render();return;
+      }
+      if (action==="copy-link" && count()) {
+        const url=new URL(location.href);
+        url.hash="companion?task=defense&mode="+mode+"&scout="+pack(state.rivals);
+        try {await navigator.clipboard.writeText(url.href);feedback="Lineup link copied. It includes squads, CP and priorities.";}
+        catch { const area=document.createElement("textarea");area.value=url.href;area.setAttribute("aria-label","Scouting lineup link");target.after(area);area.select();feedback="Copy the selected lineup link.";}
+        updateSummary();return;
+      }
       if (action==="close") {ctx.close?.();return;}
       if (action==="calculate") {calculate();return;}
       if (action==="plan") {selected=Number(target.dataset.i);render();return;}
@@ -6303,7 +6393,13 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       if (action==="add-rival"&&state.rivals.length<3) state.rivals.push(rival());
       else if (action==="drop-rival"&&r&&state.rivals.length>1) state.rivals.splice(i,1);
       else if (action==="drop-squad"&&r?.teams[p]) delete r.teams[p];
-      else if (action==="clear") {drafts.clear();state=fresh();drafts.set(mode,state);}
+      else if (action==="clear") {
+        drafts.clear();
+        for(const m of ["rookie","special"]) {
+          try {window.sessionStorage.removeItem(storeKey(m));} catch { /* Optional tab storage. */ }
+        }
+        state=fresh();drafts.set(mode,state);
+      }
       else return;
       invalidate();render();
     }
