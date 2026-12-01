@@ -57,3 +57,13 @@ Enikk’s recorded defensive and offensive orders anchor recommendations. Its So
 The offline portrait catalog includes 207 default portraits and 188 costumes across 117 Nikkes. Cosmetic art maps to the playable unit. Shared Favorite Item artwork requires a build choice. Artwork hashes and sources are in `dist/assets/portrait-reader/costumes.json`. The reader uses local digit templates for CP and leaves ambiguous numbers open for review. Capturing a game window requires a new browser permission for each sharing session. The installed app operates beside the game. It reads a selected frame when the player presses Capture.
 
 The next validation priorities are to compare more layouts and costumes against independently labeled screens, and to compare model predictions against repeat real battles with fixed positions, CP and cube levels. These are future benchmarks. The current ranking uses the bundled, dated evidence and the roster inputs shown in the app.
+
+## Checking a matchup against games played
+
+In Battle Desk, confirm the rival’s attacking lineup, choose **Find defenses**, then open a matchup. NikkeHub opens both teams in slot order when it recognizes all ten units. Check Favorite Items, equipment, CP and cube settings on the destination page. The worksheet keeps the account inputs beside the matchup.
+
+In Special Arena the grid shows each defense against each of the rival’s three attacks. A cell becomes favorable when the lower end of its 95% Wilson interval exceeds 50%. The comparison prioritizes options with at least two favorable matchups for each defense. Incomplete grids show which lanes still need results.
+
+Enter in-game defending wins and losses for the selected rival and build. The board shows each simulator’s sample size and the difference from the observed win rate. You can revise or clear the in-game totals. Trial records survive reloads in the same online tab when session storage is available. The standalone HTML keeps them in memory during the session.
+
+The EX-S receipt importer matches completed batches by both teams and their positions. When multiple builds match the same formation, select the build and check its settings before adding the result. Importing the same batch again adds no fights.
