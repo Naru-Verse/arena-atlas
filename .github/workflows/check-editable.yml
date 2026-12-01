@@ -1,0 +1,32 @@
+name: Rebuild editable matchup guide
+on:
+  push:
+    branches: [build/arena-matchup-validation]
+    paths: ['.github/workflows/check-editable.yml', 'arena-atlas-source.zip']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build from the editable archive
+        shell: bash
+        run: |
+          unzip -q arena-atlas-source.zip -d "$RUNNER_TEMP/atlas-source"
+          builder=$(find "$RUNNER_TEMP/atlas-source" -path '*/scripts/build-offline.py' -print -quit)
+          cd "$(dirname "$(dirname "$builder")")"
+          python3 scripts/build-offline.py --pages-dir "$RUNNER_TEMP/preview"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          for name in ['index.html','offline/Arena-Atlas.html']:
+              expected=(Path(os.environ['GITHUB_WORKSPACE'])/name).read_text()
+              rebuilt=(Path(os.environ['RUNNER_TEMP'])/'preview'/name).read_text()
+              scripts=lambda s:[x.strip() for x in re.findall(r'<script>(.*?)</script>',s,re.S)]
+              a,b=scripts(expected),scripts(rebuilt)
+              assert len(a)==len(b) and all(x==y for x,y in zip(a,b)), [i for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+              assert '.trt-coverage-grid' in rebuilt and 'Opening fire from' in rebuilt
+              print(f'{name}: all {len(a)} embedded scripts match the tested edition.')
+          PY
