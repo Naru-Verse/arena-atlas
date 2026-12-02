@@ -14,7 +14,7 @@ jobs:
       - name: Restore starting release
         run: |
           git fetch --depth 1 origin 8b401c7b8d4395d44ae5ae650e3a9f4a4bb78f55
-          git restore --source=FETCH_HEAD -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip
+          git restore --source=FETCH_HEAD -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip README.md
       - name: Read editable project inputs
         if: hashFiles('validation/assemble.py') == ''
         shell: bash
@@ -36,7 +36,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- validation
-          git add -u -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip
+          git add -u -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip README.md
           if [[ -f release.json ]]; then git add -- release.json; fi
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Verify Arena Atlas update build"
