@@ -3017,7 +3017,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
 /* Arena Atlas release updates. Both editions use the same release manifest. */
 (() => {
   "use strict";
-  const LOCAL_BUILD = 2026120202;
+  const LOCAL_BUILD = 2026120203;
   const OFFICIAL_ROOT = "https://naru-verse.github.io/arena-atlas/";
   const official = new URL(OFFICIAL_ROOT);
   const copy = document.documentElement.dataset.edition === "offline" || location.protocol === "file:";
@@ -3694,9 +3694,11 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
   const scanBudget = 96 * 1024 * 1024;
   const maxCandidates = 120;
   const rosterName = /^(?:arena[-_ ]atlas[-_ ]roster|nikke[-_ ]?(?:photos|lab|account|roster)|(?:nikke[-_ ])?shifty(?:s)?[-_ ]?pad)(?=[-_ .(])/i;
+  const labBackupName = /^modular-battle-sim-account-backup-\d{4}-\d{2}-\d{2}T/i;
 
   function isRosterName(name) {
-    return typeof name === 'string' && !/[\\/]/.test(name) && /\.json$/i.test(name) && rosterName.test(name);
+    return typeof name === 'string' && !/[\\/]/.test(name) && /\.json$/i.test(name) &&
+      (rosterName.test(name) || labBackupName.test(name));
   }
 
   function describe(snapshot) {
@@ -13989,13 +13991,20 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     folderMessage = "";
   }
   function captureHelp(open = false) {
-    return '<details class="df-help"' + (open ? ' open' : '') + '><summary>Get a fresh roster from BlaBlaLink</summary><div><ol>' +
+    const onlineImport = '<a class="sub-button" href="https://nikkelab.com/library?import=account" target="_blank" rel="noopener noreferrer">Open NIKKE Lab online import</a>';
+    return '<div class="df-import-recovery">' + onlineImport + '</div>' +
+      (offline() ? '<small>Online import requires an internet connection.</small>' : '') +
+      '<details class="df-help"' + (open ? ' open' : '') + '><summary>Get a fresh roster from BlaBlaLink</summary><div><ol>' +
+      '<li>In NIKKE Lab, paste your BlaBlaLink share link, select <b>Live account level</b>, confirm you have permission to import the roster, then select <b>Import roster</b>.</li>' +
+      '<li>Review the roster, select <b>Save to Library</b> to save it on this device, then select <b>Download backup</b>.</li>' +
+      '<li>Return to Atlas. Choose <b>Find roster in folder</b> and select the folder containing the backup, or choose <b>Import file</b> to open it directly.</li></ol>' +
+      '<p>The backup includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p>' +
+      '<details><summary>Use the local capture tool instead</summary><ol>' +
       '<li>Open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
       ' and start the local capture tool on your computer.</li>' +
       '<li>Choose <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your ShiftyPad roster.</li>' +
       '<li>In the capture tool, enter your share link, select <b>Live</b>, leave <b>Character codes</b> empty and choose <b>Capture roster</b>. Download the finished JSON.</li>' +
-      '<li>Save the JSON in a roster folder, such as <b>Downloads/Arena Atlas</b>. Return here and choose <b>Find roster in folder</b>, or open the JSON directly with <b>Import file</b>.</li></ol>' +
-      '<p>This capture includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p></div></details>';
+      '<li>Return to Atlas and choose <b>Find roster in folder</b> or <b>Import file</b> to open the downloaded JSON.</li></ol></details></div></details>';
   }
   function folderPanel() {
     const matches = folderResult?.matches || [];
@@ -14052,7 +14061,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     let error = state.error ? '<p class="df-error" role="alert">' + html(state.error) + '</p>' : '';
     if (error && state.tab === "profile") {
       if (["provider-auth", "unavailable", "upstream"].includes(profileProblem)) {
-        error += folderPanel() + captureHelp(profileProblem === "provider-auth");
+        error += captureHelp(true) + folderPanel();
       }
       error += '<div class="df-import-recovery"><button type="button" class="sub-button" data-df="tab" data-value="file">' +
         icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste roster data</button>' +
