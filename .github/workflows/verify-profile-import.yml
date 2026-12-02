@@ -1,0 +1,43 @@
+name: Verify BlaBlaLink import release
+on:
+  push:
+    branches: [build/blablalink-hotfix]
+    paths: ['validation/**', '.github/workflows/verify-profile-import.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Restore and verify the source from the last published edition
+        run: |
+          git fetch origin bc3c3a2ffd407d2f38c6d0210e3a399c78e5b58d --depth=1
+          git restore --source=FETCH_HEAD -- arena-atlas-source.zip
+          test "$(git hash-object arena-atlas-source.zip)" = 474619b77536d22592a2b8acf34118e3d6128a90
+          mkdir "$RUNNER_TEMP/atlas-work"
+          unzip -q arena-atlas-source.zip -d "$RUNNER_TEMP/atlas-work"
+          cd "$RUNNER_TEMP/atlas-work"
+          git apply "$GITHUB_WORKSPACE/validation/import.patch"
+      - name: Build both editions and exercise the real import entry points
+        run: |
+          npm install --prefix "$RUNNER_TEMP/atlas-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/atlas-browser/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          python3 validation/verify.py "$RUNNER_TEMP/atlas-work" "$RUNNER_TEMP/atlas-pages"
+      - name: Save verified release files on the validation branch
+        run: |
+          cp -a "$RUNNER_TEMP/atlas-pages/." .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html offline/Arena-Atlas.html release.json sw.js README.md arena-atlas-source.zip arena-atlas-exs-helper.zip
+          git diff --cached --stat
+          git commit -m "Build verified Arena Atlas BlaBlaLink import release"
+          git push origin HEAD:refs/heads/build/blablalink-hotfix

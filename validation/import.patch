@@ -1,0 +1,833 @@
+--- a/README.md
++++ b/README.md
+@@ -9,7 +9,11 @@
+ - [Team matchups](https://naru-verse.github.io/arena-atlas/#teams) show each family’s core, slot order, variations and counters.
+ - For an offline copy, select **Download offline guide** on the site. Open the saved HTML in a browser. Use a roster file or enter your units when building teams offline.
+ 
+-The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. If the detailed lookup fails, it can read the full public roster by game server. When several servers contain Nikkes, choose the server you play on. Expand **Positions, CP & cubes** on a team to see its P1–P5 order, opening Burst roles and equipment. **Review roster → Export roster JSON** saves a local copy for another device or for offline use.
++The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. Select the server you play on. If the public profile service is unavailable, choose **Find roster in folder** and select Downloads or the folder where you saved a NIKKE Lab, NIKKE Photos or Atlas JSON export. Review the filename, date and unit count, then choose **Import** beside your roster. Atlas reads the selected folder on this device. A file import replaces the current roster and disconnects its live profile.
++
++To get a fresh export, open **Get a fresh roster from BlaBlaLink** in the importer and follow the NIKKE Lab capture instructions. The capture can supply owned units, general CP and regular equipment. Atlas leaves missing Arena CP and Arena cube slots unknown. [NIKKE Lab Account Service guide](https://nikkelab.com/account-service)
++
++Expand **Positions, CP & cubes** on a team to see its P1–P5 order, opening Burst roles and equipment. **Review roster → Export roster JSON** saves a local copy for another device or for offline use.
+ 
+ ## Editing and publishing
+ 
+--- a/dist/account-online.js
++++ b/dist/account-online.js
+@@ -55,17 +55,23 @@
+     if (body?.reason === "private" || ["1301002", "1303002"].includes(code) || /\bprivate\b|\b(1301002|1303002)\b/i.test(reason)) {
+       return failure("private", "Your Nikke roster is private. On BlaBlaLink, make My Nikkes visible to everyone and try again, or import a roster file.");
+     }
++    const retrySeconds = retryAfter && (/^\d+$/.test(retryAfter) ? Number(retryAfter) : (Date.parse(retryAfter) - Date.now()) / 1000);
++    const wait = Number.isFinite(retrySeconds) && retrySeconds > 0 ? " in " + Math.ceil(retrySeconds) + " seconds" : " later";
+     if (status === 429 || ["212000", "212001"].includes(code) || /\b(212000|212001)\b|rate.?limit|too many requests/i.test(reason)) {
+-      const seconds = Number(retryAfter);
+-      const wait = Number.isFinite(seconds) && seconds > 0 ? " in " + Math.ceil(seconds) + " seconds" : " later";
+       return failure("rate-limit", "The profile service is rate-limited. Try again" + wait + " or import a roster file.");
++    }
++    // All roster routes use the same provider-owned BlaBlaLink session.
++    if (code === "11002" || String(body?.ret ?? "") === "11002" ||
++        /\b11002\b|blabla login failed|inner token is invalid|(?:token|credentials?|login)(?: (?:is|are|has))? (?:expired|invalid|missing|not configured)/i.test(reason)) {
++      return failure("provider-auth", "NIKKE API could not sign in to BlaBlaLink to read public rosters. Import a roster file now, or retry when the service reconnects.");
+     }
+     if (status === 400 || status === 404) return failure("not-found", "The profile service could not find this shared roster. Check the share link and selected game server.");
+     if (status === 401 || status === 403 || /permission denied|access denied|forbidden|unauthori[sz]ed/i.test(reason)) {
+       return failure("lookup", "The profile service could not access this roster. Check sharing on BlaBlaLink or import a roster file.");
+     }
+-    if (status === 503 || /token|credentials?|not configured|login expired/i.test(reason)) {
+-      return failure("unavailable", "The public profile service is unavailable. Try again later or import a roster file.");
++    if (status === 503) {
++      return failure(retrySeconds > 0 ? "unavailable" : "upstream",
++        "The public profile service is temporarily unavailable. Try again" + wait + " or import a roster file.");
+     }
+     if (status === 500 || status === 502 || status === 504) return failure("upstream", "The public profile service could not read this roster. Choose your game server if you used Auto, or import a roster file.");
+     return failure("lookup", "The profile service returned an unexpected response. Try again later or import a roster file.");
+@@ -184,7 +190,7 @@
+       try {
+         return await readRegionalBuilds(profile, region, signal, units, onProgress);
+       } catch (error) {
+-        if (signal?.aborted || !["upstream", "unavailable", "rate-limit"].includes(error.code)) throw error;
++        if (signal?.aborted || !["upstream", "unavailable", "rate-limit", "provider-auth"].includes(error.code)) throw error;
+       }
+     }
+     return imported(roster, units, false);
+--- a/dist/battle-desk.js
++++ b/dist/battle-desk.js
+@@ -185,7 +185,9 @@
+       <div class="bd-controls"><div class="bd-group"><span>Arena</span><div role="group" aria-label="Arena mode">${toggle('mode', 'mode', 'rookie', 'Rookie')}${toggle('mode', 'mode', 'special', 'Special')}</div></div><div class="bd-group"><span>Plan</span><div role="group" aria-label="Battle plan">${toggle('intent', 'intent', 'attack', icon('swords') + 'Attack')}${toggle('intent', 'intent', 'defense', icon('shield') + 'Defense')}</div></div></div>`;
+     }
+     function rosterCard() {
+-      return `<div class="bd-roster"><div>${icon('user')} <span>My roster</span> <b>${ownCount ? num(ownCount) + ' Nikkes' : 'No roster loaded'}</b></div><div>${options.linked ? `<small>Linked${options.lastSync ? ' · ' + esc(new Date(options.lastSync).toLocaleString()) : ''}</small>${button('refresh', 'Refresh', busy ? 'disabled' : '', 'bd-link')}` : ''}${button('roster', ownCount ? 'Manage roster' : 'Import roster', '', 'bd-link')}</div></div>${ownCount ? '<div data-roster-preferences></div>' : ''}`;
++      const problem = options.linked && options.lastSyncProblem
++        ? '<p class="bd-message" role="status">' + esc(options.lastSyncProblem) + ' Using the last saved roster.</p>' : '';
++      return `<div class="bd-roster"><div>${icon('user')} <span>My roster</span> <b>${ownCount ? num(ownCount) + ' Nikkes' : 'No roster loaded'}</b></div><div>${options.linked ? `<small>Linked${options.lastSync ? ' · ' + esc(new Date(options.lastSync).toLocaleString()) : ''}</small>${button('refresh', 'Refresh', busy ? 'disabled' : '', 'bd-link')}` : ''}${button('roster', ownCount ? 'Manage roster' : 'Import roster', '', 'bd-link')}</div></div>${problem}${ownCount ? '<div data-roster-preferences></div>' : ''}`;
+     }
+     function tabs() {
+       if (required() === 1) return '';
+@@ -883,6 +885,10 @@
+     function updateAccount(snapshot) {
+       if (!valid() || !snapshot) return;
+       options = { ...options, ...snapshot };
++      if (snapshot.lastSyncProblem) {
++        render();
++        return;
++      }
+       rows = options.rows || [];
+       ownCount = new Set(rows.map((r) => canonical(r.id))).size;
+       attempts = [];
+--- a/dist/defense-ui.js
++++ b/dist/defense-ui.js
+@@ -56,6 +56,9 @@
+   let controller = null;
+   let loadId = 0;
+   let restored = false;
++  let profileProblem = "";
++  let folderResult = null;
++  let folderMessage = "";
+   let linkedProfile = null, lastCheck = null, lastAttempt = 0, refreshJob = null, lastSyncProblem = "";
+   let linkNextImport = false;
+   function unlink() {
+@@ -120,6 +123,7 @@
+   function setAccount(result, demo = false, profile = null) {
+     const rows = result?.rows?.filter(row => units.has(row.id)) || [];
+     if (!rows.length) throw new Error("No recognized builds were found. Check the export or add a Nikke manually.");
++    resetRecovery();
+     window.ArenaSeasonPlannerUI?.reset();
+     window.ArenaRosterPrefs?.reset();
+     unlink();
+@@ -214,17 +218,48 @@
+     return '<div class="df-tabs" role="group" aria-label="Roster input method">' +
+       tabs.map(([id, symbol, label]) => '<button type="button" data-df="tab" data-value="' + id + '" aria-pressed="' + (state.tab === id) + '">' + icon(symbol) + html(label) + '</button>').join("") + '</div>';
+   }
++  function resetRecovery() {
++    profileProblem = "";
++    folderResult = null;
++    folderMessage = "";
++  }
++  function captureHelp(open = false) {
++    return '<details class="df-help"' + (open ? ' open' : '') + '><summary>Get a fresh roster from BlaBlaLink</summary><div><ol>' +
++      '<li>Open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
++      ' and start the local capture tool on your computer.</li>' +
++      '<li>Choose <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your ShiftyPad roster.</li>' +
++      '<li>In the capture tool, enter your share link, select <b>Live</b>, leave <b>Character codes</b> empty and choose <b>Capture roster</b>. Download the finished JSON.</li>' +
++      '<li>Return here and choose <b>Find roster in folder</b>. Select Downloads or the folder where you saved it.</li></ol>' +
++      '<p>This capture includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p></div></details>';
++  }
++  function folderPanel() {
++    const matches = folderResult?.matches || [];
++    const list = matches.map((item, index) => {
++      const date = item.lastModified ? new Date(item.lastModified).toLocaleString() : "";
++      return '<li><div><b>' + html(item.name) + '</b><small>' +
++        html([item.format, item.count + (item.count === 1 ? ' unit' : ' units'), date].filter(Boolean).join(" · ")) +
++        '</small></div><button type="button" class="sub-button" data-df="use-snapshot" data-value="' + index +
++        '" aria-label="Import ' + html(item.name) + '">Import</button></li>';
++    }).join("");
++    const summary = folderResult ? (matches.length ? 'Select the roster you want to use.' :
++      'No supported roster exports found in this folder. Choose the folder containing the downloaded JSON.') +
++      (folderResult.limited ? ' The scan reached its limit. You can also choose a file directly.' : '') +
++      (folderResult.unreadable ? ' Some files could not be read.' : '') : '';
++    return '<div class="df-roster-folder"><div class="df-import-recovery"><button type="button" class="sub-button" data-df="find-roster">' +
++      icon("folder") + 'Find roster in folder</button>' +
++      '<input type="file" id="df-folder" webkitdirectory multiple hidden></div>' +
++      '<small>Choose a folder to find NIKKE Lab, NIKKE Photos or Atlas roster exports on this device.</small>' +
++      (folderMessage || summary ? '<p role="status">' + html(folderMessage || summary) + '</p>' : '') +
++      (list ? (state.rows.length ? '<small>Importing a snapshot replaces the current roster' +
++        (linkedProfile ? ' and disconnects its live profile' : '') + '.</small>' : '') +
++        '<ul class="df-roster-files">' + list + '</ul>' : '') + '</div>';
++  }
+   function importHelp() {
+     if (state.tab === "profile") {
+       return '<details class="df-help"><summary>Where do I find my share link?</summary><div><p>Open ' +
+         webLink("https://www.blablalink.com/shiftyspad/home", "ShiftyPad") + ', make <b>My Nikkes</b> visible to everyone and copy your profile’s share link.</p></div></details>';
+     }
+-    return '<details class="df-help"><summary>How do I get a full roster file?</summary><div><ol>' +
+-      '<li>On a Mac or Windows PC with Chrome, open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
+-      ' and start its local capture tool.</li>' +
+-      '<li>Select <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your own ShiftyPad roster.</li>' +
+-      '<li>In the capture tool, enter your profile link, select <b>Live</b> and leave <b>Character codes</b> empty. Choose <b>Capture roster</b> and download the JSON.</li>' +
+-      '<li>Return here and select <b>Choose roster file</b>.</li></ol></div></details>';
++    return captureHelp();
+   }
+   function inputPanel() {
+     if (offline() && state.tab === "profile") state.tab = "file";
+@@ -240,7 +275,7 @@
+         '<small>The lookup sends your public profile identifier to ' + webLink("https://github.com/leegunwoooo/nikke-api/blob/main/API.md", "NIKKE API") + '. Your builds are processed on this device.</small></form>';
+     } else if (state.tab === "file") {
+       content = '<div class="df-file-field"><label class="sub-button" for="df-file">' + icon("folder") + 'Choose roster file</label>' +
+-        '<input id="df-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain"><small>NIKKE Lab, NIKKE Photos, Atlas JSON or a roster CSV. Read on this device.</small></div>';
++        '<input id="df-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain"><small>NIKKE Lab, NIKKE Photos, Atlas JSON or a roster CSV. Read on this device.</small></div>' + folderPanel();
+     } else if (state.tab === "paste") {
+       content = '<form class="df-import-form" data-df-form="paste"><label for="df-paste">Nikke names, roster JSON or CSV</label>' +
+         '<textarea id="df-paste" rows="4" placeholder="Paste your export, or one owned Nikke name per line" required>' + html(state.paste) + '</textarea>' +
+@@ -251,8 +286,12 @@
+     const progress = state.busy ? '<div class="df-progress"><span role="status" id="df-progress-label">' + html(state.load || "Reading shared roster…") + '</span><button type="button" class="df-link" data-df="cancel">Cancel</button></div>' : "";
+     let error = state.error ? '<p class="df-error" role="alert">' + html(state.error) + '</p>' : '';
+     if (error && state.tab === "profile") {
++      if (["provider-auth", "unavailable", "upstream"].includes(profileProblem)) {
++        error += folderPanel() + captureHelp(profileProblem === "provider-auth");
++      }
+       error += '<div class="df-import-recovery"><button type="button" class="sub-button" data-df="tab" data-value="file">' +
+-        icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste Nikke names</button></div>';
++        icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste roster data</button>' +
++        (state.rows.length && !state.demo ? '<button type="button" class="df-link" data-df="import-toggle">Keep current roster</button>' : '') + '</div>';
+     }
+     return '<div class="df-import-tools">' + rosterButtons() + content + progress + error +
+       (state.tab === "file" || state.tab === "profile" ? importHelp() : "") + '</div>';
+@@ -526,6 +565,7 @@
+   }
+   function cancelLookup() {
+     loadId++;
++    resetRecovery();
+     if (controller) controller.abort();
+     controller = null;
+     state.busy = false;
+@@ -533,6 +573,7 @@
+   }
+   async function importProfile() {
+     if (state.busy) return;
++    resetRecovery();
+     if (!window.ArenaAccountOnline?.fromProfile) {
+       state.error = "Live lookup is unavailable in this edition. Choose Import file to use your saved roster.";
+       render();
+@@ -564,6 +605,7 @@
+     } catch (error) {
+       if (token === loadId) {
+         state.error = error.message || "The profile could not be read. Import a file or try again.";
++        profileProblem = error.code || "";
+         chooseArea = error.code === "choose-area" || error.kind === "region-required";
+       }
+     } finally {
+@@ -579,6 +621,52 @@
+   function parseText(text) {
+     if (!window.ArenaAccountImport?.parse) throw new Error("The importer could not load. Reload the guide and try again.");
+     return window.ArenaAccountImport.parse(text, data().units);
++  }
++  async function findRoster(files) {
++    if (!files && typeof window.showDirectoryPicker !== "function") {
++      const input = root?.querySelector("#df-folder");
++      if (input && "webkitdirectory" in input) {
++        input.value = "";
++        input.click();
++      } else {
++        folderMessage = "This browser can open individual files. Choose Import file to select your export.";
++        render();
++      }
++      return;
++    }
++    const token = ++loadId;
++    try {
++      const pending = files ? window.ArenaRosterFolder.scanFiles(files) : window.ArenaRosterFolder.pick();
++      folderMessage = "Looking for roster exports in the selected folder.";
++      render();
++      const result = await pending;
++      if (token !== loadId) return;
++      folderResult = result;
++      folderMessage = "";
++    } catch (error) {
++      if (token !== loadId) return;
++      folderMessage = error.name === "AbortError" ? "" :
++        "The folder could not be opened. Choose Import file to open the roster JSON directly.";
++    }
++    render();
++    (root?.querySelector('[data-df="use-snapshot"]') || root?.querySelector('[data-df="find-roster"]'))?.focus({preventScroll:true});
++  }
++  async function useRosterSnapshot(value) {
++    const match = folderResult?.matches[Number(value)];
++    if (!match) return;
++    const token = ++loadId;
++    try {
++      const imported = parseText(await match.file.text());
++      if (token !== loadId) return;
++      setAccount(imported);
++      state.notice = "Imported " + state.rows.length + " recognized builds from " + match.name + ".";
++    } catch (error) {
++      if (token !== loadId) return;
++      folderMessage = error.message || "This roster could not be opened. Choose another export.";
++    }
++    render();
++    (root?.querySelector('[data-df="use-snapshot"][data-value="' + Number(value) + '"]') ||
++      root?.querySelector('[data-df="review"]'))?.focus({preventScroll:true});
+   }
+   function saveEdit(form) {
+     const fields = new FormData(form);
+@@ -657,6 +745,8 @@
+     if (action !== "cancel") state.notice = "";
+     if (action === "copy") return copyTeams();
+     if (action === "export") return exportRoster();
++    if (action === "find-roster") return findRoster();
++    if (action === "use-snapshot") return useRosterSnapshot(value);
+     if (action === "remove-threat") {
+       state.threats = state.threats.filter(id => id !== value);
+       state.threatsOpen = true;
+@@ -796,6 +886,8 @@
+         invalidate();
+         render();
+         [...root.querySelectorAll("[data-df-reserve]")].find(el => el.dataset.dfReserve === id)?.focus({preventScroll: true});
++      } else if (field.id === "df-folder" && field.files?.length) {
++        return findRoster(Array.from(field.files));
+       } else if (field.id === "df-file" && field.files?.length) {
+         const token = ++loadId;
+         try {
+--- a/dist/defense.css
++++ b/dist/defense.css
+@@ -59,6 +59,12 @@
+ .df-help ol {margin:0;padding-left:1.3rem}
+ .df-help li+li {margin-top:5px}
+ .df-import-recovery {display:flex;flex-wrap:wrap;gap:8px 15px;align-items:center;margin-top:8px}
++.df-roster-folder {margin:12px 0}
++.df-roster-folder small {display:block;margin:5px 0;color:var(--muted);font-size:.84rem}
++.df-roster-folder p {margin:8px 0}
++.df-roster-files {padding:0;margin:6px 0;list-style:none;max-height:23rem;overflow:auto}
++.df-roster-files li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
++.df-roster-files li>div {min-width:0;overflow-wrap:anywhere}
+ .df-import-form>.df-region {display:inline-flex;align-items:center;justify-self:start;gap:8px;margin:2px 0;color:var(--muted);font-size:.8rem}
+ .df-import-form .df-region select {padding:3px 7px;font-size:.81rem}
+ .df-summary-note {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;border-left:2px solid var(--lilac);background:#302c39;margin:0 20px 14px;padding:8px 12px;border-radius:4px;font-size:.84rem}
+--- a/dist/index.html
++++ b/dist/index.html
+@@ -22,6 +22,7 @@
+   <script defer src="./lab.js?v=d0dfaf810b24"></script>
+   <script defer src="./data/defense-meta.js?v=80fb7315dbd6"></script>
+   <script defer src="./account-import.js?v=bd5f1a562169"></script>
++  <script defer src="./roster-folder.js"></script>
+   <script defer src="./data/account-lookups.js?v=eccc3ded86a0"></script>
+   <script defer src="./account-raw.js?v=ca05f0a00399"></script>
+   <script defer src="./account-online.js?v=dc51cca8de3a"></script>
+--- a/dist/lab.js
++++ b/dist/lab.js
+@@ -303,7 +303,7 @@
+ /* Arena Atlas release updates. Both editions use the same release manifest. */
+ (() => {
+   "use strict";
+-  const LOCAL_BUILD = 2026120201;
++  const LOCAL_BUILD = 2026120202;
+   const OFFICIAL_ROOT = "https://naru-verse.github.io/arena-atlas/";
+   const official = new URL(OFFICIAL_ROOT);
+   const copy = document.documentElement.dataset.edition === "offline" || location.protocol === "file:";
+--- /dev/null
++++ b/dist/roster-folder.js
+@@ -0,0 +1,77 @@
++// Discover supported roster downloads in a folder the player selects.
++(() => {
++  'use strict';
++
++  const maxBytes = 12 * 1024 * 1024;
++  const scanBudget = 96 * 1024 * 1024;
++  const maxCandidates = 120;
++  const rosterName = /^(?:arena[-_ ]atlas[-_ ]roster|nikke[-_ ]?(?:photos|lab|account|roster)|(?:nikke[-_ ])?shifty(?:s)?[-_ ]?pad)(?=[-_ .(])/i;
++
++  function isRosterName(name) {
++    return typeof name === 'string' && !/[\\/]/.test(name) && /\.json$/i.test(name) && rosterName.test(name);
++  }
++
++  function describe(snapshot) {
++    if (!snapshot || snapshot.simulationReady === false) return null;
++    let rows, format;
++    if (snapshot.schema === 'arena-atlas.roster.v1') {
++      format = 'Arena Atlas';
++      rows = snapshot.units;
++    } else if (snapshot.format === 'nikke-photos-account' && Number(snapshot.version) === 1) {
++      format = 'NIKKE Photos';
++      rows = snapshot.characters;
++    } else {
++      const capture = snapshot.export?.schema === 'nikke.shiftypad.sanitized.v3' ? snapshot.export : snapshot;
++      if (capture.schema !== 'nikke.shiftypad.sanitized.v3' || capture.simulationReady === false) return null;
++      format = 'NIKKE Lab';
++      rows = capture.units;
++    }
++    return Array.isArray(rows) && rows.length > 0 && rows.length <= 2000 ? {format, count:rows.length} : null;
++  }
++
++  function newestFirst(a, b) {
++    return b.lastModified - a.lastModified || a.name.localeCompare(b.name);
++  }
++
++  async function scan(entries) {
++    const candidates = [], matches = [];
++    let unreadable = 0, bytes = 0, limited = false;
++    for await (const entry of entries) {
++      if (entry.kind && entry.kind !== 'file') continue;
++      if (entry.webkitRelativePath && entry.webkitRelativePath.split('/').length !== 2) continue;
++      if (!isRosterName(entry.name)) continue;
++      try {
++        const file = entry.kind === 'file' ? await entry.getFile() : entry;
++        if (file.size > 0 && file.size <= maxBytes) candidates.push(file);
++      } catch (error) {
++        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
++        unreadable++;
++      }
++    }
++
++    candidates.sort(newestFirst);
++    for (const [index, file] of candidates.entries()) {
++      if (index >= maxCandidates || bytes + file.size > scanBudget) {
++        limited = true;
++        break;
++      }
++      bytes += file.size;
++      try {
++        const text = (await file.text()).replace(/^\uFEFF/, '');
++        const description = describe(JSON.parse(text));
++        if (description) matches.push({file, name:file.name, lastModified:file.lastModified, ...description});
++      } catch (error) {
++        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
++        unreadable++;
++      }
++    }
++    return {matches, limited, unreadable};
++  }
++
++  async function pick() {
++    const directory = await window.showDirectoryPicker({mode:'read', startIn:'downloads'});
++    return scan(directory.values());
++  }
++
++  window.ArenaRosterFolder = Object.freeze({pick, scanFiles:scan});
++})();
+--- a/scripts/test-account-online.mjs
++++ b/scripts/test-account-online.mjs
+@@ -153,11 +153,47 @@
+ test("never attempts a second lookup after access, privacy, rate, provider-credential or validation failures", async () => {
+   for (const [status, response, expectedCode] of [
+     [502,{code:1303002},"private"], [502,{error:"detail error 212000"},"rate-limit"], [502,{error:"too many requests"},"rate-limit"],
+-    [429,{},"rate-limit"], [404,{reason:"private"},"private"], [502,{error:"token expired"},"unavailable"], [503,{},"unavailable"],
++    [429,{},"rate-limit"], [404,{reason:"private"},"private"], [502,{error:"token expired"},"provider-auth"],
++    [503,{error:"blabla credentials not configured"},"provider-auth"], [502,{code:11002},"provider-auth"],
++    [502,{error:"blabla login failed: Inner token is invalid (BLA_* credentials expired)"},"provider-auth"],
++    [502,{ret:11002},"provider-auth"], [502,{error:"upstream ret=11002"},"provider-auth"],
++    [403,{error:"blabla login failed: unauthorized"},"provider-auth"], [429,{code:11002},"rate-limit"],
++    [502,{code:1301002,error:"token expired"},"private"],
+     [502,{error:"access denied"},"lookup"], [401,{},"lookup"], [403,{},"lookup"], [400,{},"not-found"],
+   ]) {
+     let calls=0;
+     await assert.rejects(adapter(()=>{calls++;return page(response,status)})(share),{code:expectedCode});
++    assert.equal(calls,1);
++  }
++});
++
++test("keeps the provider sign-in failure actionable without exposing its raw error", async () => {
++  const load = adapter(() => page({error:"blabla login failed: Inner token is invalid " + sampleId}, 502));
++  await assert.rejects(load(share), err => {
++    assert.equal(err.code,"provider-auth");
++    assert.match(err.message,/NIKKE API could not sign in to BlaBlaLink/);
++    assert.match(err.message,/import a roster file/i);
++    assert.doesNotMatch(err.message,/inner token|\d{10}/i);
++    return true;
++  });
++});
++
++test("recovers from temporary 503s on individual routes and preserves service-wide cooldowns", async () => {
++  const paths = [];
++  const load = adapter(url => {
++    paths.push(url.pathname.split("/").at(-1));
++    if (paths.length < 3) return page({error:"temporarily unavailable"},503);
++    return page({count:1,nikkes:[owned]});
++  });
++  assert.equal((await load(share)).detailLevel,"summary");
++  assert.deepEqual(paths,["nikke-builds","roster","nikke"]);
++  for (const [status,code] of [[429,"rate-limit"],[503,"unavailable"]]) {
++    let calls=0;
++    const cooldown = adapter(() => {
++      calls++;
++      return Response.json({}, {status,headers:{"Retry-After":"60"}});
++    });
++    await assert.rejects(cooldown(share), err => err.code === code && /60 seconds/.test(err.message));
+     assert.equal(calls,1);
+   }
+ });
+@@ -197,7 +233,7 @@
+ 
+ test("stops after raw privacy, rate, empty or multiple-region outcomes without importing another region", async () => {
+   for (const [rawReply, code] of [[page({reason:"private"},404),"private"], [page({},429),"rate-limit"], [new Response(null,{status:204}),"not-found"],
+-    [page({areas:[{area:81},{area:84}]}),"choose-area"]]) {
++    [page({areas:[{area:81},{area:84}]}),"choose-area"], [page({code:11002},502),"provider-auth"]]) {
+     const responses=[page({code:1302125},502),rawReply];
+     const load=adapter(()=>responses.shift(),{selectArea:()=>{throw Object.assign(new Error("Choose a game server"),{kind:"region-required"});}});
+     await assert.rejects(load(share),{code});
+@@ -248,4 +284,7 @@
+   const limited=await adapter(()=>cooldown.shift())(share);
+   assert.equal(limited.detailLevel,"summary");
+   assert.equal(cooldown.length,0);
+-});
++  const expired=[page(summary),page({code:11002},502)];
++  assert.equal((await adapter(()=>expired.shift())(share)).detailLevel,"summary");
++  assert.equal(expired.length,0);
++});
+--- a/scripts/worker-template.mjs
++++ b/scripts/worker-template.mjs
+@@ -77,6 +77,8 @@
+   if (request.method !== "GET") return;
+   const url = new URL(request.url);
+   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
++  // Keep URLs carrying BlaBlaLink account identifiers outside shell and update handling.
++  if (url.searchParams.has("uid") || url.searchParams.has("openid")) return;
+   const updateSHA = url.searchParams.get("atlas-update");
+   if (request.mode === "navigate" && (url.pathname === scope.pathname || url.pathname === scope.pathname + "index.html") &&
+       updateSHA && /^[a-f0-9]{64}$/.test(updateSHA)) {
+--- a/tests/arena-tactics.test.cjs
++++ b/tests/arena-tactics.test.cjs
+@@ -39,11 +39,11 @@
+ test('the October targeting change applies on both sides and is opponent-sensitive', ()=>{
+   const opponents={lineup:['guilty-mighty-bunny','sin-swift-bunny']};
+   const notes=explain(fast,catalog,{opponents});
+-  assert.equal(notes[0].title,'Snipers open on Cinderella');
+-  assert.match(notes[0].detail,/your P5/);
++  assert.match(notes[0].detail,/P5 \(Cinderella\) takes opening sniper fire from Guilty: Mighty Bunny and Sin: Swift Bunny/);
+   assert.match(notes[0].source,/October 29/);
+   const sg=explain(fast,catalog,{opponents:['drake','sugar']});
+-  assert.doesNotMatch(titles(sg),/Snipers open on/);
++  assert.match(sg[0].detail,/P1 \(Anis: Star\) takes opening shotgun fire from Drake and Sugar/);
++  assert.doesNotMatch(sg[0].detail,/sniper fire/);
+ });
+ test('Bunny line is available without either unit being the active Burst III', ()=>{
+   const team=['red-hood','noah','snow-white-heavy-arms','guilty-mighty-bunny','sin-swift-bunny'];
+--- a/tests/defense-engine.test.cjs
++++ b/tests/defense-engine.test.cjs
+@@ -63,11 +63,12 @@
+   assert(result.teams.every(t=>!t.lineup.includes("privaty-favorite-item")));
+ });
+ 
+-test("Rookie uses reported Arena CP; level-normalized Champion ignores account CP", () => {
++test("investment priority favors reported Arena CP in Rookie and ignores account CP in Champion", () => {
+   const A=["noise","noah","scarlet","rumani","anis"];
+   const B=["pepper","blanc","sugar","noir","drake"];
+   const fixture={...data, teams:[onlyLineup(A,[],"A").teams[0],onlyLineup(B,[],"B").teams[0]]};
+-  const get=(boost,mode) => run([...A,...B].map(id=>({id,cp:30,arenaCP:boost.includes(id)?300000:300})),{meta:{},mode},fixture);
++  const get=(boost,mode) => run([...A,...B].map(id=>({id,cp:30,arenaCP:boost.includes(id)?300000:300})),
++    {meta:{},mode,priorities:{focus:"investment"}},fixture);
+   assert.equal(get(A,"rookie").teams[0].name,"A");
+   assert.equal(get(B,"rookie").teams[0].name,"B");
+   assert.deepEqual(get(A,"champion").teams.map(t=>t.name),get(B,"champion").teams.map(t=>t.name));
+--- a/tests/install-app.test.cjs
++++ b/tests/install-app.test.cjs
+@@ -11,13 +11,14 @@
+ const dist = path.join(root,"dist");
+ const publicFiles = ["index.html","offline/Arena-Atlas.html","manifest.webmanifest","atlas-192.png","atlas-512.png"];
+ function workerRuntime(code,failed = false) {
+-  const events={},deleted=[],cached=[],scope="https://naru-verse.github.io/arena-atlas/";
++  const events={},deleted=[],cached=[],lookups=[],scope="https://naru-verse.github.io/arena-atlas/";
+   const self = {registration:{scope},clients:{claim:async()=>{}},addEventListener:(type,fn)=>{events[type]=fn},skipWaiting:async()=>{self.activated=true}};
+   const caches = {open:async()=>({addAll:async requests=>{cached.push(...requests);if(failed)throw Error("Integrity")}}),
+-    keys:async()=>["arena-atlas|/arena-atlas/|old","arena-atlas|/other/|keep"],delete:async key=>deleted.push(key),match:async()=>new Response("offline")};
++    keys:async()=>["arena-atlas|/arena-atlas/|old","arena-atlas|/other/|keep"],delete:async key=>deleted.push(key),
++    match:async key=>{lookups.push(key);return new Response("offline")}};
+   const fetch=async()=>{throw Error("Offline")};
+   vm.runInNewContext(code,{URL,Request,Response,caches,self,fetch,setTimeout,clearTimeout,AbortController});
+-  return {self,cached,events,deleted,fetch(url,mode="cors",method="GET") {let result;events.fetch({request:{url:new URL(url,scope).href,method,mode},respondWith:p=>{result=p}});return result}};
++  return {self,cached,lookups,events,deleted,fetch(url,mode="cors",method="GET") {let result;events.fetch({request:{url:new URL(url,scope).href,method,mode},respondWith:p=>{result=p}});return result}};
+ }
+ 
+ test("maskable install icons, sizes, relative app identity and companion entry are valid",()=>{
+@@ -37,7 +38,8 @@
+   for (const file of publicFiles) fs.writeFileSync(path.join(folder,file),file==="index.html"?"<html>A</html>":"fixture");
+   fs.writeFileSync(path.join(folder,"roster.json"),'{}');
+   function build() {
+-    child.execFileSync("python3",[path.join(root,"scripts/build_pwa.py"),folder]);
++    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
++    child.execFileSync(python,[path.join(root,"scripts/build_pwa.py"),folder]);
+     return fs.readFileSync(path.join(folder,"sw.js"),"utf8");
+   }
+   const code=build();assert.equal(code,build());assert.ok(!code.includes("roster.json"));
+@@ -51,9 +53,16 @@
+   }
+   runtime.events.activate({waitUntil:p=>{work=p}});await work;
+   assert.deepEqual(runtime.deleted,["arena-atlas|/arena-atlas/|old"]);
+-  for (const url of ["https://nikke-api.pages.dev/api/profile", "../other/index.html", "roster.json", "./?uid=private","manifest.webmanifest?v=test&uid=private"]) {
++  const update = "atlas-update=" + "a".repeat(64);
++  for (const url of ["https://nikke-api.pages.dev/api/profile", "../other/index.html", "roster.json",
++    "./?uid=private", "index.html?openid=private", "./?uid=private&" + update,
++    "index.html?" + update + "&openid=private", "manifest.webmanifest?v=test&uid=private"]) {
+     assert.equal(runtime.fetch(url,"navigate"),undefined);
+   }
++  assert.equal(runtime.lookups.length,0);
++  assert.equal(await (await runtime.fetch("./?ref=team","navigate")).text(),"offline");
++  assert.ok(runtime.cached.every(request => new URL(request.url).search === ""));
++  assert.ok(runtime.lookups.every(url => !new URL(url).searchParams.has("ref")));
+   assert.equal(runtime.fetch("index.html","navigate","POST"),undefined);
+   assert.equal(await (await runtime.fetch("./","navigate")).text(),"offline");
+   assert.equal(await (await runtime.fetch("atlas-192.png")).text(),"offline");
+--- /dev/null
++++ b/tests/roster-folder.test.cjs
+@@ -0,0 +1,93 @@
++const assert = require('node:assert/strict');
++const test = require('node:test');
++global.window = {};
++require('../dist/roster-folder.js');
++require('../dist/data/arena.js');
++require('../dist/account-import.js');
++
++const {pick, scanFiles} = window.ArenaRosterFolder;
++const atlas = {schema:'arena-atlas.roster.v1', units:[{id:'noise'}]};
++const lab = {schema:'nikke.shiftypad.sanitized.v3', units:[{name:'Jackal'}], importOptions:{captureScope:'OWNED_ROSTER'}};
++const photos = {format:'nikke-photos-account', version:1, characters:[{name:'Centi'}]};
++
++function snapshot(name, data, lastModified = 1, webkitRelativePath = '') {
++  const file = new File([typeof data === 'string' ? data : JSON.stringify(data)], name, {lastModified});
++  Object.defineProperty(file, 'webkitRelativePath', {value:webkitRelativePath});
++  return file;
++}
++
++test('all supported local captures are selectable, newest first; discovery does not import an account', async () => {
++  const files = [
++    snapshot('nikke-account-full-2026-12-01.json', {export:lab}, 2),
++    snapshot('arena-atlas-roster (1).json', atlas, 6),
++    snapshot('nikke-photos-account.json', photos, 4),
++    snapshot('nikke-account-full-2026-11-30.json', '\uFEFF' + JSON.stringify(lab), 1)
++  ];
++  const {matches, unreadable, limited} = await scanFiles(files);
++  assert.equal(unreadable, 0);
++  assert.equal(limited, false);
++  assert.deepEqual(matches.map(m => [m.file,m.format,m.count]), [
++    [files[1], 'Arena Atlas', 1], [files[2], 'NIKKE Photos', 1], [files[0], 'NIKKE Lab', 1], [files[3], 'NIKKE Lab', 1]
++  ]);
++  for (const match of matches) {
++    assert.equal(match.name, match.file.name);
++    assert.equal(match.lastModified, match.file.lastModified);
++    assert.equal(window.ArenaAccountImport.parse(await match.file.text()).rows.length, 1);
++  }
++});
++
++test('top-level file input skips nested paths, unrelated names and oversized files before reading', async () => {
++  const skipped = {size:10, text:() => assert.fail('Unexpected file content read')};
++  const files = [
++    {...skipped,name:'personal-account.json'},
++    {...skipped,name:'arena-atlas-roster.json.pdf'},
++    {...skipped,name:'arena-atlas-roster.json',size:12 * 1024 * 1024 + 1},
++    {...skipped,name:'arena-atlas-roster.json',webkitRelativePath:'Downloads/nested/arena-atlas-roster.json'},
++    snapshot('arena-atlas-roster.json', atlas, 1, 'Downloads/arena-atlas-roster.json')
++  ];
++  const result = await scanFiles(files);
++  assert.deepEqual(result.matches.map(m => m.file), [files[4]]);
++  assert.equal(result.unreadable, 0);
++  assert.equal(result.limited, false);
++});
++
++test('only explicit supported, populated snapshots qualify', async () => {
++  const rejected = [
++    {rows:[{id:'noise'}]}, ['Noise'], {nikkes:[{character:{name:'Noise'}}]},
++    {...atlas, schema:'arena-atlas.roster.v2'}, {...atlas, units:[]},
++    {...lab, units:Array(2001).fill({})}, {simulationReady:false, export:lab},
++    {export:{...lab, simulationReady:false}}, {...photos,version:2}
++  ].map(data => snapshot('arena-atlas-roster.json', data));
++  const result = await scanFiles([...rejected, snapshot('nikke-account-1.json', '{')]);
++  assert.deepEqual(result.matches, []);
++  assert.equal(result.unreadable, 1);
++});
++
++test('native directory access is read-only, non-recursive and handles moved files', async () => {
++  const valid = snapshot('arena-atlas-roster.json', atlas);
++  window.showDirectoryPicker = async options => {
++    assert.deepEqual(options, {mode:'read', startIn:'downloads'});
++    return {async *values() {
++      yield {kind:'directory', name:'arena-atlas-roster.json', values:() => assert.fail('Entered a nested folder')};
++      yield {kind:'file', name:'my-taxes.json', getFile:() => assert.fail('Opened an unrelated file')};
++      yield {kind:'file', name:'nikke-account-1.json', getFile:() => {throw new DOMException('Moved', 'NotFoundError');}};
++      yield {kind:'file', name:valid.name, getFile:async () => valid};
++    }};
++  };
++  const result = await pick();
++  assert.equal(result.unreadable, 1);
++  assert.deepEqual(result.matches.map(m => m.file), [valid]);
++  for (const name of ['AbortError','NotAllowedError']) {
++    window.showDirectoryPicker = async () => { throw new DOMException('',name); };
++    await assert.rejects(pick(), {name});
++  }
++});
++
++test('large folders prioritize recent downloads and report a partial scan', async () => {
++  const files = Array.from({length:121}, (_, i) => snapshot('arena-atlas-roster ('+i+').json',atlas,i));
++  const result = await scanFiles(files);
++  assert.equal(result.limited, true);
++  assert.equal(result.matches.length, 120);
++  assert.equal(result.matches[0].lastModified, 120);
++  assert.equal(result.matches.at(-1).lastModified, 1);
++});
+--- /dev/null
++++ b/tests/test-roster-folder-ui.cjs
+@@ -0,0 +1,185 @@
++const assert = require('node:assert/strict');
++const fs = require('node:fs/promises');
++const http = require('node:http');
++const os = require('node:os');
++const path = require('node:path');
++const {chromium} = require('playwright');
++
++const source = path.resolve(process.argv[2] || path.join(__dirname, '../dist'));
++const contentTypes = {
++  '.html':'text/html;charset=utf-8', '.js':'text/javascript', '.css':'text/css',
++  '.json':'application/json', '.webmanifest':'application/manifest+json', '.svg':'image/svg+xml',
++  '.woff':'font/woff', '.woff2':'font/woff2'
++};
++const atlas = {
++  schema:'arena-atlas.roster.v1',
++  units:[{id:'noise', cp:13001, cpSource:'arena'}, {id:'jackal', cp:15402, cpSource:'general'}]
++};
++const lab = {
++  schema:'nikke.shiftypad.sanitized.v3',
++  units:[{name:'Jackal', arenaCombat:23015}, {name:'Centi', combat:12002}, {name:'Noise', arenaCombat:20001}],
++  importOptions:{captureScope:'OWNED_ROSTER'}
++};
++const fixtures = [
++  ['arena-atlas-roster.json', atlas], ['nikke-account-full-2026-12-01.json', lab],
++  ['bank.json', lab], ['arena-atlas-roster-old.json', {rows:lab.units}]
++];
++const saved = {rows:[['blanc',10000,'arena']], linked:true};
++
++function serve() {
++  return http.createServer(async (req, res) => {
++    try {
++      const url = new URL(req.url, 'http://127.0.0.1');
++      const name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
++      const target = path.resolve(source, name);
++      if (!target.startsWith(source + path.sep)) throw Error('Invalid path');
++      const data = await fs.readFile(target);
++      res.writeHead(200, {'Content-Type':contentTypes[path.extname(name)] || 'application/octet-stream'});
++      res.end(data);
++    } catch {
++      res.writeHead(404);
++      res.end();
++    }
++  });
++}
++
++function account(page) {
++  return page.evaluate(() => {
++    const {rows, linked} = window.ArenaDefenseUI.getAccount();
++    return {rows:rows.map(r => [r.id, r.cp, r.cpSource]), linked};
++  });
++}
++
++async function prepareNativeFolder(page) {
++  // Fixtures use real Chromium filesystem handles. Substitute only the native selection dialog.
++  await page.evaluate(async files => {
++    const root = await navigator.storage.getDirectory();
++    const directory = await root.getDirectoryHandle('qaDownloads', {create:true});
++    async function write(parent, name, data) {
++      const file = await parent.getFileHandle(name, {create:true});
++      const stream = await file.createWritable();
++      await stream.write(JSON.stringify(data));
++      await stream.close();
++    }
++    for (const [name, data] of files) await write(directory, name, data);
++    const nested = await directory.getDirectoryHandle('nested', {create:true});
++    await write(nested, 'nikke-account-nested.json', files[1][1]);
++    window.showDirectoryPicker = async options => {
++      window.qaPickerOptions = options;
++      return directory;
++    };
++  }, fixtures);
++}
++
++async function exercise(page, context, origin, folder) {
++  const requests = [];
++  context.on('request', r => {
++    const url = new URL(r.url());
++    // Release checks run independently when the embedded edition starts.
++    if (url.protocol.startsWith('http') && url.origin !== origin && url.pathname !== '/arena-atlas/release.json') {
++      requests.push(url.origin);
++    }
++  });
++  let providerCalls = 0;
++  await context.route('https://nikke-api.pages.dev/**', route => {
++    providerCalls++;
++    return route.fulfill({
++      status:502, contentType:'application/json', headers:{'Access-Control-Allow-Origin':'*'},
++      body:JSON.stringify({error:'blabla login failed: ret=11002,msg=Inner token is invalid. Query empty. (BLA_* credentials expired)'})
++    });
++  });
++  await page.addInitScript(() => {
++    localStorage.setItem('arena-atlas.defense-roster.v1', JSON.stringify({
++      rows:[{id:'blanc', cp:10000, cpSource:'arena'}], linkedProfile:{token:'10000000000000000', area:'84'},
++      lastCheck:Date.now(), inputCount:1
++    }));
++  });
++  await page.goto(origin + '/#defense');
++  await page.getByRole('button', {name:'Replace roster'}).click();
++  await page.locator('#df-url').fill('10000000000000000');
++  await page.locator('#df-server').selectOption({label:'Global'});
++  await page.getByRole('button', {name:'Import account', exact:true}).click();
++  const finder = page.getByRole('button', {name:'Find roster in folder'});
++  await finder.waitFor();
++  assert.equal(providerCalls, 1);
++  assert.deepEqual(await account(page), saved);
++  assert.equal(await page.locator('details[open] summary').filter({hasText:'Get a fresh roster'}).count(), 1);
++  const externalRequests = requests.length;
++
++  await page.evaluate(() => {window.showDirectoryPicker = async () => {throw new DOMException('Canceled', 'AbortError');};});
++  await finder.click();
++  await page.waitForFunction(() => document.activeElement?.dataset.df === 'find-roster');
++  const candidates = page.locator('[data-df="use-snapshot"]');
++  assert.equal(await candidates.count(), 0);
++  assert.deepEqual(await account(page), saved);
++
++  await prepareNativeFolder(page);
++  await finder.focus();
++  await page.keyboard.press('Enter');
++  await candidates.first().waitFor();
++  assert.equal(await candidates.count(), 2);
++  assert.deepEqual(await page.evaluate(() => window.qaPickerOptions), {mode:'read', startIn:'downloads'});
++  assert.equal(await candidates.first().evaluate(node => node === document.activeElement), true);
++  const list = page.locator('.df-roster-files');
++  assert.match(await list.innerText(), /NIKKE Lab.*3 units/);
++  assert.match(await list.innerText(), /Arena Atlas.*2 units/);
++  const bounds = await list.boundingBox();
++  assert(bounds.x >= 0 && bounds.x + bounds.width <= 376, 'Candidates should fit in the mobile viewport');
++
++  await page.evaluate(() => {window.showDirectoryPicker = async () => {throw new DOMException('Canceled', 'AbortError');};});
++  await finder.click();
++  await page.waitForFunction(() => document.activeElement?.dataset.df === 'use-snapshot');
++  assert.equal(await candidates.count(), 2);
++  assert.deepEqual(await account(page), saved);
++  await page.getByRole('button', {name:'Import nikke-account-full-2026-12-01.json'}).focus();
++  await page.keyboard.press('Enter');
++  await page.getByText('Imported 3 recognized builds from nikke-account-full-2026-12-01.json.').waitFor();
++  assert.deepEqual(await account(page), {rows:[['jackal',23015,'arena'],['centi',12002,'general'],['noise',20001,'arena']], linked:false});
++
++  // Exercise an actual webkitdirectory FileList, including a nested folder and unrelated downloads.
++  await page.getByRole('button', {name:'Replace roster'}).click();
++  await page.getByRole('button', {name:'Import file', exact:true}).click();
++  await page.evaluate(() => {window.showDirectoryPicker = undefined;});
++  for (const [name, data] of fixtures) await fs.writeFile(path.join(folder, name), JSON.stringify(data));
++  await fs.mkdir(path.join(folder, 'nested'));
++  await fs.writeFile(path.join(folder, 'nested', 'nikke-account-nested.json'), JSON.stringify(lab));
++  async function chooseDirectory() {
++    const opened = page.waitForEvent('filechooser');
++    await finder.click();
++    const picker = await opened;
++    assert.equal(await picker.element().getAttribute('webkitdirectory'), '');
++    await picker.setFiles(folder);
++    await candidates.first().waitFor();
++    assert.equal(await candidates.count(), 2);
++  }
++  await chooseDirectory();
++  await page.getByRole('button', {name:'Paste data', exact:true}).click();
++  assert.equal(await candidates.count(), 0);
++  await page.getByRole('button', {name:'Import file', exact:true}).click();
++  await chooseDirectory();
++  await page.getByRole('button', {name:'Import arena-atlas-roster.json'}).click();
++  await page.getByText('Imported 2 recognized builds from arena-atlas-roster.json.').waitFor();
++  assert.deepEqual(await account(page), {rows:[['noise',13001,'arena'],['jackal',15402,'general']], linked:false});
++  assert.equal(requests.length, externalRequests, 'Local recovery should make no external requests');
++}
++
++async function main() {
++  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-roster-qa-'));
++  const server = serve();
++  let browser;
++  try {
++    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
++    browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
++    const context = await browser.newContext({viewport:{width:375, height:740}, serviceWorkers:'block'});
++    const page = await context.newPage();
++    page.setDefaultTimeout(15000);
++    await exercise(page, context, 'http://127.0.0.1:' + server.address().port, folder);
++    console.log('Chrome passed profile outage recovery, saved roster preservation, both folder APIs, mobile keyboard selection and exact imported Arena/general CP.');
++  } finally {
++    if (browser) await browser.close();
++    await new Promise(resolve => server.close(resolve));
++    await fs.rm(folder, {recursive:true, force:true});
++  }
++}
++
++main().catch(error => {console.error(error); process.exitCode = 1;});
