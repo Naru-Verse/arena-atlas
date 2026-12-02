@@ -73,6 +73,8 @@ def update_source(project):
     shutil.copyfile(HERE / "build-offline.py", project / "scripts/build-offline.py")
     shutil.copyfile(HERE / "test-release-worker.cjs", project / "tests/test-release-worker.cjs")
     shutil.copyfile(HERE / "test-studies.cjs", project / "tests/test-studies.cjs")
+    if (HERE / "files/test-receipt-folder.cjs").exists():
+        shutil.copyfile(HERE / "files/test-receipt-folder.cjs", project / "tests/test-receipt-folder.cjs")
     readme = project / "README.md"
     text = readme.read_text()
     if (HERE / "sim/apply_sim.py").is_file():
@@ -107,6 +109,8 @@ def validate(release, project):
         for test in CHECKS:
             subprocess.run(["node", project / "scripts" / test, page], check=True)
         subprocess.run(["node", project / "tests/test-studies.cjs", page], check=True)
+        if (project / "tests/test-receipt-folder.cjs").exists():
+            subprocess.run(["node", project / "tests/test-receipt-folder.cjs", page], check=True)
     subprocess.run(["node", project / "tests/test-release-worker.cjs", release / "sw.js"], check=True)
     sw = (release / "sw.js").read_text()
     assets = json.loads(re.search(r"^const ASSETS = (\{.*\});$", sw, re.M)[1])

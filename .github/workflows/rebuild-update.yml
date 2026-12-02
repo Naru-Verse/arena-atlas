@@ -31,7 +31,14 @@ jobs:
           find . -type f -printf '%p\t%s\n' > "$GITHUB_WORKSPACE/validation/reference/files.tsv"
       - name: Rebuild and verify editable release
         if: hashFiles('validation/assemble.py') != ''
-        run: python3 validation/assemble.py
+        shell: bash
+        run: |
+          if [[ -f validation/files/test-receipt-folder.cjs ]]; then
+            npm install --prefix "$RUNNER_TEMP/arena-qa" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+            export NODE_PATH="$RUNNER_TEMP/arena-qa/node_modules"
+            export CHROME_PATH="$(command -v google-chrome)"
+          fi
+          python3 validation/assemble.py
       - name: Save build output to the work branch
         shell: bash
         run: |
