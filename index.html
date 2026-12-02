@@ -10622,7 +10622,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   const available = () => document.documentElement.dataset.atlasExsHelper==="1.2";
   const setup = "Install or reload the Atlas desktop helper in Chrome or Edge, then reload this page.";
   function button(lane) {
-    return '<p class="bd-run-note">EX-S uses a blank duel or the last draft prepared by Atlas. If you have an active lineup of your own, save it in EX-S and start a blank duel first. EX-S calculates its own CP from the simulated builds.</p>'+
+    return '<p class="bd-run-note">EX-S uses its starter teams, a blank duel or the last Atlas draft. If you have a personal lineup open, save it in EX-S and start a blank duel first. The simulator calculates CP from the builds it uses.</p>'+
       '<div class="bd-action-row"><button type="button" class="bd-primary" data-bd="run-exs" data-i="'+lane+'">Run 10 fights in Arena EX-S</button></div>'+
       '<p class="bd-run-state" role="status" aria-live="polite" data-run-lane="'+lane+'"></p>'+
       '<details class="bd-handoff" data-run-builds hidden><summary>Simulator build settings</summary><ul></ul></details>'+

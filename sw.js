@@ -1,8 +1,8 @@
 /* Generated from the public Arena Atlas release. Regenerate with scripts/build-offline.py. */
 "use strict";
 
-const RELEASE = "30be046826f80b68e422";
-const ASSETS = {"atlas-192.png":["sha256-IqiMXYyd+q19t2UgI+aHXpJN9BOpwsog39VLgjNr28o=","22a88c5d8c9d"],"atlas-512.png":["sha256-fbo2DG3/VGlD6X1ki1rJNl2JpXdUDvQry1/CFmSVEb8=","7dba360c6dff"],"index.html":["sha256-gDPeSTHAAJ0OnS7UNX+g/m/q3PaG8pjEOSIb+46E84Q=","8033de4931c0"],"manifest.webmanifest":["sha256-6mDG04pTi7SiFNfrX1cUypimQXiV5En6oC0Guz4/9TY=","ea60c6d38a53"],"offline/Arena-Atlas.html":["sha256-piv5EKwt8UjQxY7wSzWcE4CsLYC2ru+gXRmg1grf3aI=","a62bf910ac2d"]};
+const RELEASE = "78493a2e8095bdd8823f";
+const ASSETS = {"atlas-192.png":["sha256-IqiMXYyd+q19t2UgI+aHXpJN9BOpwsog39VLgjNr28o=","22a88c5d8c9d"],"atlas-512.png":["sha256-fbo2DG3/VGlD6X1ki1rJNl2JpXdUDvQry1/CFmSVEb8=","7dba360c6dff"],"index.html":["sha256-TxZsNUwlLiMD9Yp32l0iuNsx1aFyH1R1KA2dYc6EBbQ=","4f166c354c25"],"manifest.webmanifest":["sha256-6mDG04pTi7SiFNfrX1cUypimQXiV5En6oC0Guz4/9TY=","ea60c6d38a53"],"offline/Arena-Atlas.html":["sha256-DjcLt/UzZIKa1A30ry9Fp34OKqhp1judMy+skiDiPqE=","0e370bb7f533"]};
 const scope = new URL(self.registration.scope);
 const cachePrefix = "arena-atlas|" + scope.pathname + "|";
 const cacheName = cachePrefix + RELEASE;
