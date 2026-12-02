@@ -1,0 +1,42 @@
+name: Rebuild Arena Atlas update flow
+on:
+  push:
+    branches: [build/arena-update-source]
+    paths: ['validation/**', '.github/workflows/rebuild-update.yml']
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore starting release
+        run: |
+          git fetch --depth 1 origin 8b401c7b8d4395d44ae5ae650e3a9f4a4bb78f55
+          git restore --source=FETCH_HEAD -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip
+      - name: Read editable project inputs
+        if: hashFiles('validation/assemble.py') == ''
+        shell: bash
+        run: |
+          mkdir -p validation/reference
+          unzip -q arena-atlas-source.zip -d "$RUNNER_TEMP/arena-src"
+          src=$(find "$RUNNER_TEMP/arena-src" -path '*/scripts/build-offline.py' -print -quit)
+          cd "$(dirname "$(dirname "$src")")"
+          cp scripts/build-offline.py "$GITHUB_WORKSPACE/validation/reference/"
+          cp dist/index.html "$GITHUB_WORKSPACE/validation/reference/template.html"
+          find . -type f -printf '%p\t%s\n' > "$GITHUB_WORKSPACE/validation/reference/files.tsv"
+      - name: Rebuild and verify editable release
+        if: hashFiles('validation/assemble.py') != ''
+        run: python3 validation/assemble.py
+      - name: Save build output to the work branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- validation
+          git add -u -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip
+          if [[ -f release.json ]]; then git add -- release.json; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Verify Arena Atlas update build"
+          git push origin HEAD:refs/heads/build/arena-update-source
