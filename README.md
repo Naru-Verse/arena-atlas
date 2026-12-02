@@ -67,3 +67,9 @@ In Special Arena the grid shows each defense against each of the rival’s three
 Enter in-game defending wins and losses for the selected rival and build. The board shows each simulator’s sample size and the difference from the observed win rate. You can revise or clear the in-game totals. Trial records survive reloads in the same online tab when session storage is available. The standalone HTML keeps them in memory during the session.
 
 The EX-S receipt importer matches completed batches by both teams and their positions. When multiple builds match the same formation, select the build and check its settings before adding the result. Importing the same batch again adds no fights.
+
+## Checking for a new edition
+
+Use **Check for updates** in the header to check the published Arena Atlas release. The standalone edition can save a verified copy to your device.
+
+For each public release, increment `LOCAL_BUILD` in `dist/lab.js` (use `YYYYMMDDNN`, where `NN` is the release number for that day). The Pages build generates `release.json` from that value and the SHA-256 digests of the two finished HTML files. Publish the generated manifest, both HTML files and `sw.js` together.
