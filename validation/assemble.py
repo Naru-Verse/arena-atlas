@@ -72,6 +72,7 @@ def update_source(project):
     sw = project / "scripts/worker-template.mjs"
     sw.write_text(patch_worker(sw.read_text()))
     shutil.copyfile(HERE / "build-offline.py", project / "scripts/build-offline.py")
+    shutil.copyfile(HERE / "build_pwa.py", project / "scripts/build_pwa.py")
     shutil.copyfile(HERE / "test-release-worker.cjs", project / "tests/test-release-worker.cjs")
     shutil.copyfile(HERE / "test-studies.cjs", project / "tests/test-studies.cjs")
     if (HERE / "files/test-receipt-folder.cjs").exists():

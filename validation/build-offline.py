@@ -16,6 +16,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1] / 'dist'
 OUTPUT = ROOT / 'offline/Arena-Atlas.html'
 RELEASE_BASE = 'https://naru-verse.github.io/arena-atlas/'
+MEDIA_TYPES = {
+    '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2',
+}
 
 
 def local_file(url, base=ROOT):
@@ -29,7 +33,7 @@ def local_file(url, base=ROOT):
 
 
 def encode(file):
-    mime = mimetypes.guess_type(file)[0]
+    mime = MEDIA_TYPES.get(file.suffix.lower()) or mimetypes.guess_type(file)[0]
     if not mime:
         raise ValueError(f'Unknown media type for {file}')
     return mime, base64.b64encode(file.read_bytes()).decode('ascii')
@@ -46,7 +50,7 @@ def inline_css(file):
         if value.startswith(('data:', '#')):
             return match[0]
         return f'url("{data_url(local_file(value, file.parent))}")'
-    css = re.sub(r'''url\((['"]?)(?P<url>.*?)\1\)''', url, file.read_text())
+    css = re.sub(r'''url\((['"]?)(?P<url>.*?)\1\)''', url, file.read_text(encoding='utf-8'))
     if re.search(r'@import\b', css):
         raise ValueError(f'Inline imported stylesheets before bundling {file}')
     return css
@@ -65,7 +69,7 @@ def inline_roster(file):
             objects.append(record)
         return f'images[{indices[record]}]'
 
-    roster = re.sub(r'"(?P<url>(?:\./)?(?:assets|art)/[^"\\]+)"', image, file.read_text())
+    roster = re.sub(r'"(?P<url>(?:\./)?(?:assets|art)/[^"\\]+)"', image, file.read_text(encoding='utf-8'))
     if not objects:
         raise ValueError('The roster includes no local illustrations')
     return ('(() => {\nconst images = ' + json.dumps(objects, separators=(',', ':')) + '''
@@ -83,7 +87,7 @@ def inline_script(file):
         # Includes artwork named directly inside HTML templates, such as the cover.
         def asset(match):
             return data_url(local_file(match[0]))
-        code = re.sub(r'''(?<![\w/.-])(?:\./)?(?:art|assets)/[\w/.-]+\.(?:webp|svg|jpe?g|png|woff2?)\b''', asset, file.read_text())
+        code = re.sub(r'''(?<![\w/.-])(?:\./)?(?:art|assets)/[\w/.-]+\.(?:webp|svg|jpe?g|png|woff2?)\b''', asset, file.read_text(encoding='utf-8'))
     return '<script>\n' + re.sub(r'</script', r'<\\/script', code, flags=re.I) + '\n</script>'
 
 
@@ -144,7 +148,7 @@ class Standalone(HTMLParser):
         if tag == 'body':
             # Keep the fonts' redistribution notices with the embedded WOFF files.
             for license_file in sorted((ROOT / 'assets/fonts').glob('OFL-*.txt')):
-                self.parts.append('<script type="text/plain" data-font-license="' + license_file.stem + '">' + license_file.read_text() + '</script>')
+                self.parts.append('<script type="text/plain" data-font-license="' + license_file.stem + '">' + license_file.read_text(encoding='utf-8') + '</script>')
             self.parts.extend(self.scripts)
         self.parts.append(f'</{tag}>')
 
@@ -173,18 +177,18 @@ def bundle(source, path, *, online=False):
     output = ''.join(document.parts)
     # Removed deferred script tags leave indented blank lines in the header.
     head, body = output.split('</head>', 1)
-    path.write_text(re.sub(r'(?m)^[ \t]+$', '', head) + '</head>' + body)
+    path.write_bytes((re.sub(r'(?m)^[ \t]+$', '', head) + '</head>' + body).encode('utf-8'))
 
 
 def write_release_manifest(directory):
     """Keep the updater's local build number and both download hashes in one release."""
-    numbers = re.findall(r'\bconst LOCAL_BUILD\s*=\s*(\d+)\s*;', (ROOT / 'lab.js').read_text())
+    numbers = re.findall(r'\bconst LOCAL_BUILD\s*=\s*(\d+)\s*;', (ROOT / 'lab.js').read_text(encoding='utf-8'))
     if len(numbers) != 1:
         raise ValueError('Expected exactly one LOCAL_BUILD in dist/lab.js')
     names = ('index.html', 'offline/Arena-Atlas.html')
     manifest = {'schema': 1, 'build': int(numbers[0]),
                 'sha256': {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in names}}
-    (directory / 'release.json').write_text(json.dumps(manifest, separators=(',', ':')) + '\n')
+    (directory / 'release.json').write_bytes((json.dumps(manifest, separators=(',', ':')) + '\n').encode('utf-8'))
 
 
 if __name__ == '__main__':
@@ -193,7 +197,7 @@ if __name__ == '__main__':
     parser.add_argument('--pages-dir', type=Path, help='Also produce the publishable Pages files in this directory.')
     args = parser.parse_args()
     index = ROOT / 'index.html'
-    source = index.read_text()
+    source = index.read_text(encoding='utf-8')
     bundle(source, OUTPUT)
 
     # Keep repeat visitors on one release when a browser has cached individual assets.
@@ -203,7 +207,7 @@ if __name__ == '__main__':
         return f'{match["attribute"]}="{url}?v={digest}"'
 
     asset_links = r'(?P<attribute>src|href)="(?P<url>(?:\./)?[\w/.-]+\.(?:css|js)|offline/Arena-Atlas\.html)(?:\?v=[0-9a-f]+)?"'
-    index.write_text(re.sub(asset_links, versioned, source))
+    index.write_bytes(re.sub(asset_links, versioned, source).encode('utf-8'))
     write_worker(ROOT)
     print(f'{OUTPUT.relative_to(ROOT)} · {OUTPUT.stat().st_size:,} bytes')
     if args.pages_dir:

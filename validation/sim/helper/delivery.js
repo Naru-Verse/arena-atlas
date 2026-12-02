@@ -18,8 +18,10 @@
   }
   const key = tab => prefix+tab;
   async function notify(job, update) {
-    try { await chrome.tabs.sendMessage(job.sourceTab,{type:"atlas-update",update:{id:job.id,...update}},{documentId:job.sourceDocument}); }
-    catch { /* The originating document was closed. */ }
+    try {
+      await chrome.tabs.sendMessage(job.sourceTab,{type:"atlas-update",update:{id:job.id,...update}},{documentId:job.sourceDocument});
+      return true;
+    } catch { return false; }
   }
   async function launch(message,sender) {
     const sourceTab = sender.tab.id;
@@ -75,10 +77,11 @@
     if (message.type!=="done" && message.type!=="failed" && message.type!=="claim") return {};
     await chrome.storage.session.remove(key(job.sourceTab));
     const success=message.type==="done" && message.receipt;
-    await notify(job,success ? {type:"done",receipt:message.receipt,assumptions:message.assumptions} :
+    const delivered=await notify(job,success ? {type:"done",receipt:message.receipt,assumptions:message.assumptions} :
       {type:"failed",message:message.type==="claim" ? "The simulator was reloaded. Run the trial again." : String(message.message || "Arena EX-S could not complete these fights.").slice(0,450)});
-    // Keep the native report available. Only return focus if the simulator is still active.
-    if (success && sender.tab.active) await chrome.tabs.update(job.sourceTab,{active:true}).catch(()=>{});
+    // Keep the provider tab available and show the result or the failure on
+    // its initiating card when the user is still on this simulator tab.
+    if (delivered && sender.tab.active) await chrome.tabs.update(job.sourceTab,{active:true}).catch(()=>{});
     return {};
   }
   chrome.runtime.onMessage.addListener((message,sender,reply)=>{

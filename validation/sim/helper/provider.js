@@ -147,8 +147,19 @@
     if (/skill(?:s)?\s+not\s+(?:yet|implemented)/i.test(slot().innerText)) assumptions.add(where+" has skills EX-S does not implement.");
     if (unit.favoritePhase && unit.favoritePhase!==3) assumptions.add(where+" Favorite Item phase "+unit.favoritePhase+" is not modeled separately.");
   }
-  const reports = () => visible(document,".btr-multi-result").map(el=>el.innerText);
+  // During calculation EX-S writes the native progress string to its result
+  // spans before it gives those spans a layout box. All report copies must agree.
+  const reports = () => all(document,".btr-multi-result").map(el=>el.textContent || "");
   const enabled = el => el && !el.disabled && el.getAttribute("aria-disabled")!=="true";
+  const graphPending = () => visible(document,"li").some(el=>clean(el.textContent)==="The graph is still being calculated. Please press again after it finishes.");
+  async function stableBatchButton() {
+    let previous=null,since=0;
+    return until(()=>{
+      const current=visible(document,"button.btr-multi-btn").find(enabled);
+      if (!current || current!==previous) {previous=current;since=Date.now();return null;}
+      return Date.now()-since>=1400 && current;
+    },45000,"EX-S did not finish preparing the native x10 report.");
+  }
   const normalizedTeams = (actual,wanted) => actual.every((name,i)=>key(name)===key(wanted[i].name));
   async function execute(packet,status=()=>{}) {
     if (!core?.supportsURL(location.href) || packet?.format!=="arena-atlas.matchup.v1") throw Error("Open a complete Arena Atlas trial in the English Arena EX-S.");
@@ -193,7 +204,7 @@
       const launch=visible(document,"button.sim-battle-launch").find(enabled);
       if (!launch) throw Error("EX-S did not enable the corrected battle report for these teams.");
       launch.click();
-      const batch=await until(()=>visible(document,"button.btr-multi-btn").find(enabled),45000,"EX-S did not enable the native x10 report.");
+      let batch=await stableBatchButton();
       check();
       if (core.report(reports())==="busy") throw Error("Another x10 is already running on this report.");
       const setup=snapshot();
@@ -203,11 +214,36 @@
         const recorded=packet[role].cp;
         if(setup.cp[i]!=null) assumptions.add(roleNames[role]+" simulated CP "+setup.cp[i].toLocaleString("en-US")+(recorded?" (Atlas "+recorded.toLocaleString("en-US")+")":"")+".");
       });
-      status("Running 10 native fights at 90 seconds per fight.");
+      if (!batch.isConnected || !shown(batch) || !enabled(batch)) throw Error("The EX-S report changed before the batch could start.");
+      status("Starting the native x10 batch at 90 seconds per fight.");
       const observe=core.freshBatch();
-      batch.click();
-      let tally=observe(reports());
-      if (!tally) tally=await until(()=>{check(); return observe(reports());},12*60000,"EX-S did not return a fresh ten-fight tally. No result was recorded.",125);
+      let busy=false,tally=null;
+      const sample=()=>{
+        const texts=reports();
+        if(core.report(texts)==="busy") busy=true;
+        tally ||= observe(texts);
+      };
+      const watcher=new MutationObserver(sample);
+      watcher.observe(document.body,{subtree:true,childList:true,characterData:true});
+      try {
+        const startDeadline=Date.now()+150000;
+        while(!busy) {
+          check(); batch.click(); sample();
+          await until(()=>{check();sample();return busy || graphPending();},20000,"EX-S did not start a fresh x10 batch. No fights were counted.",125);
+          if(busy) break;
+          status("EX-S is preparing its damage graph. It asks for another x10 attempt when the graph is ready.");
+          // EX-S can keep the earlier graph notice on the report even after an
+          // accepted run. Only retry a visible native rejection with no tally.
+          await pause(8000);
+          check(); sample();
+          if(busy) break;
+          if(Date.now()>startDeadline || !graphPending() || reports().some(text=>clean(text)))
+            throw Error("EX-S could not confirm a new x10 start after preparing the graph. No fights were counted.");
+          batch=await stableBatchButton();
+        }
+        status("Running 10 native fights at 90 seconds per fight.");
+        await until(()=>{check();sample();return tally;},12*60000,"EX-S did not return a fresh ten-fight tally. No result was recorded.",125);
+      } finally { watcher.disconnect(); }
       if(snapshot().fingerprint!==setup.fingerprint) throw Error("The EX-S build changed during these fights. No result was recorded.");
       const configId=await digest(setup.fingerprint);
       check();
