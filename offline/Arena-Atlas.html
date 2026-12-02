@@ -2442,11 +2442,14 @@ dialog[data-atlas-update-dialog] { width:min(440px,calc(100vw - 28px)); }
   .atlas-header-actions { gap:5px; }
   .atlas-header-actions .sheet-link .wide-label { display:none; }
 }
-@media(min-width:651px) and (max-width:900px) {
+@media(min-width:651px) and (max-width:1199px) {
   .header-inner { height:auto; display:grid; grid-template-columns:1fr auto; gap:0 12px; }
   .header-inner > .brand { min-height:46px; }
   .header-inner .site-nav { grid-row:2; grid-column:1/-1; justify-content:space-between; margin:0; }
   .header-inner .site-nav a { min-height:34px; }
+}
+@media(max-width:359px) {
+  .atlas-update-trigger { font-size:.7rem; gap:4px; padding-inline:5px; }
 }
 
 </style>
@@ -3093,7 +3096,12 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       return await read(response);
     } finally { clearTimeout(clock); }
   }
-  const manifest = () => request(publicFile("release.json"),12000,async res=>validate(await res.json()));
+  let checkNumber = 0;
+  function manifest(fresh = false) {
+    const url = new URL(publicFile("release.json"));
+    if (fresh) url.searchParams.set("atlas-check",Date.now() + "-" + (++checkNumber));
+    return request(url.href,12000,async res=>validate(await res.json()));
+  }
   function describe() {
     if (release.build === LOCAL_BUILD)
       show("current","This " + (copy ? "file" : "build") + " matches the published version " + format(release.build) + ".");
@@ -3111,13 +3119,13 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       error instanceof TypeError ? "The release server could not be reached." : error?.message || "The release could not be checked.") +
       " You can keep using this build and check again.");
   }
-  async function check() {
+  async function check(fresh = false) {
     if (job) return;
     if (navigator.onLine === false) { show("offline",offlineText); return; }
     job = true;
     show("checking","Checking the published Arena Atlas version…");
     try {
-      const next = await manifest();
+      const next = await manifest(fresh);
       if (release?.build !== next.build || release.sha256[path] !== next.sha256[path]) clearDownload();
       release = next;
       lastChecked = Date.now();
@@ -3149,7 +3157,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     job = true;
     show("applying",copy ? "Verifying the new offline file…" : "Verifying the new site build…");
     try {
-      release = await manifest();
+      release = await manifest(true);
       if (release.build <= LOCAL_BUILD) { describe(); return; }
       const expected = release.sha256[path];
       if (copy || !navigator.serviceWorker?.controller) {
@@ -3178,10 +3186,10 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
   function open() {
     external.href = official.href + location.hash;
     if (!dialog.open) dialog.showModal();
-    if (["unchecked","error","offline"].includes(status) || Date.now()-lastChecked > 300000) check();
+    check(true);
   }
   button.addEventListener("click",open);
-  field("check").addEventListener("click",check);
+  field("check").addEventListener("click",()=>check(true));
   field("apply").addEventListener("click",apply);
   field("close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>button.focus({preventScroll:true}));
@@ -9813,6 +9821,158 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
 })();
 
 </script><script>
+// Find Atlas helper downloads in a folder the player selects on this device.
+(() => {
+  'use strict';
+  const maxEntries = 4000, maxCandidates = 120, maxSize = 256 * 1024;
+  const receiptName = /^arena-atlas-exs-.+\.json$/i;
+  let directory = null, remembered = false, loading, busy = false;
+
+  function storeHandle(action, value) {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('arena-atlas-receipt-folder', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('folders');
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(Error('Folder storage is busy.'));
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('folders', action === 'read' ? 'readonly' : 'readwrite');
+        tx.oncomplete = () => { db.close(); resolve(op.result); };
+        tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
+        const folders = tx.objectStore('folders');
+        let op;
+        try {
+          if (action === 'read') op = folders.get('downloads');
+          else if (action === 'write') op = folders.put(value, 'downloads');
+          else op = folders.delete('downloads');
+        } catch (error) { tx.abort(); db.close(); reject(error); }
+      };
+    });
+  }
+
+  function sync() {
+    document.querySelectorAll('[data-folder-widget]').forEach(widget => {
+      const find = widget.querySelector('[data-find-receipts]');
+      find.disabled = busy || !!loading;
+      const saved = !!directory;
+      widget.querySelector('[data-receipt-connection]').textContent = saved
+        ? (remembered ? 'Remembered folder: ' : 'Folder for this page: ') + directory.name
+        : '';
+      for (const button of widget.querySelectorAll('[data-change-receipt-folder],[data-forget-receipt-folder]')) {
+        button.hidden = !saved;
+        button.disabled = busy;
+      }
+    });
+  }
+
+  async function restore() {
+    try {
+      const saved = await storeHandle('read');
+      if (saved?.kind === 'directory' && typeof saved.values === 'function') {
+        directory = saved; remembered = true;
+      }
+    } catch { /* The other picker and individual files also work with storage disabled. */ }
+    finally { loading = null; sync(); }
+  }
+
+  function mount(target, classify, review) {
+    if (!target?.ownerDocument) return;
+    target.innerHTML = '<div data-folder-widget><button type="button" class="bd-button" data-find-receipts>Find results</button> ' +
+      '<button type="button" class="bd-button" data-change-receipt-folder hidden>Change folder</button> ' +
+      '<button type="button" class="bd-button" data-forget-receipt-folder hidden>Forget folder</button>' +
+      '<span data-receipt-connection></span><p class="trt-note">Choose Downloads or the folder where you save helper receipts. Atlas checks arena-atlas-exs-*.json files directly inside that folder on this device.</p>' +
+      '<input type="file" multiple hidden data-receipt-folder-fallback><button type="button" class="bd-button" data-receipt-use-fallback hidden>Select a folder manually</button>' +
+      '<p role="status" data-folder-message></p></div>';
+    const widget = target.firstElementChild, el = attr => widget.querySelector('[' + attr + ']');
+    const fallback = el('data-receipt-folder-fallback');
+    const canChooseDirectory = 'webkitdirectory' in fallback;
+    if (canChooseDirectory) fallback.webkitdirectory = true;
+    else fallback.accept = '.json,application/json';
+    const fallbackButton = el('data-receipt-use-fallback');
+    if (!canChooseDirectory) fallbackButton.textContent = 'Select files manually';
+    const tell = message => { el('data-folder-message').textContent = message; };
+    if (loading === undefined) loading = restore();
+    sync();
+
+    async function scan(entries, isHandle) {
+      let visited = 0, candidates = 0, saved = 0, limit = false, unreadable = 0;
+      const matches = [];
+      tell('Checking for matching receipts…');
+      for await (const entry of entries) {
+        if (!widget.isConnected) return;
+        if (++visited > maxEntries) { limit = true; break; }
+        if (isHandle ? entry.kind !== 'file' : entry.webkitRelativePath?.split('/').length > 2) continue;
+        if (!receiptName.test(entry.name)) continue;
+        if (++candidates > maxCandidates) { limit = true; break; }
+        try {
+          const file = isHandle ? await entry.getFile() : entry;
+          if (file.size < 1 || file.size > maxSize) continue;
+          const outcome = classify(await file.text());
+          if (outcome === 'saved') saved++;
+          else if (outcome === 'matched') matches.push(file);
+        } catch (error) {
+          if (error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+          unreadable++;
+        }
+      }
+      if (!widget.isConnected) return;
+      const note = (matches.length ? matches.length + ' matching receipt' + (matches.length === 1 ? '' : 's') + ' found.' : 'No new matching receipts found.') +
+        (saved ? ' Already recorded: ' + saved + '.' : '') +
+        (unreadable ? ' Unreadable files: ' + unreadable + '.' : '') +
+        (limit ? ' Scan limit reached. Choose a smaller receipt folder to check the rest.' : '');
+      tell(note);
+      if (matches.length) review(matches.sort((a,b) => b.lastModified - a.lastModified), note);
+    }
+
+    async function run(action) {
+      if (busy) return;
+      busy = true; sync();
+      try { await action(); }
+      catch (error) {
+        if (error.name === 'AbortError') tell('Folder selection canceled.');
+        else {
+          fallbackButton.hidden = false;
+          tell('Atlas could not read this folder. Choose a folder you can access, or select individual receipt files.');
+        }
+      } finally { busy = false; sync(); }
+    }
+
+    function find(change) {
+      if ((!directory || change) && typeof window.showDirectoryPicker !== 'function') {
+        fallback.value = ''; fallback.click(); return;
+      }
+      void run(async () => {
+        let handle = directory;
+        if (!handle || change) {
+          handle = await window.showDirectoryPicker({id:'atlas-receipts',mode:'read',startIn:'downloads'});
+          if (!widget.isConnected) return;
+          directory = handle; remembered = false;
+          try { await storeHandle('write', handle); remembered = true; }
+          catch { /* Permission and read access may be available only for this page. */ }
+        } else if (await handle.queryPermission({mode:'read'}) !== 'granted' &&
+                   await handle.requestPermission({mode:'read'}) !== 'granted') {
+          fallbackButton.hidden = false;
+          tell('Access to the remembered folder was denied. Change the folder, forget it, or select individual files.');
+          return;
+        }
+        if (widget.isConnected) await scan(handle.values(), true);
+      });
+    }
+    el('data-find-receipts').onclick = () => find(false);
+    el('data-change-receipt-folder').onclick = () => find(true);
+    el('data-forget-receipt-folder').onclick = () => void run(async () => {
+      if (remembered) await storeHandle('delete');
+      directory = null; remembered = false; fallbackButton.hidden = true;
+      tell('Folder connection forgotten.');
+    });
+    fallbackButton.onclick = () => { fallback.value = ''; fallback.click(); };
+    fallback.onchange = () => {
+      if (fallback.files?.length) void run(() => scan(fallback.files, false));
+    };
+  }
+  window.ArenaReceiptFolder = Object.freeze({mount});
+})();
+
 // Match completed EX-S receipts to the ordered teams on the current board.
 (() => {
   "use strict";
@@ -9830,7 +9990,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
 
   function create(board, refresh, attack = false, onSource) {
     let panel, files = [], index = 0, pending, selected, status = "", generation = 0;
-    let confirmed = 0, skipped = 0, duplicates = 0;
+    let confirmed = 0, skipped = 0, duplicates = 0, scanNote = "", scope = board;
     const fileLimit = 256 * 1024;
     const display = duel => {
       if (attack) {
@@ -9862,7 +10022,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         if (file.size > fileLimit) throw Error("Choose a receipt under 256 KiB.");
         const raw = await file.text();
         if (generation !== request) return;
-        pending = match(board, raw);
+        pending = match(scope, raw);
       } catch (error) {
         if (generation !== request) return;
         pending = {ok:false, error:error.message || "This file could not be read."};
@@ -9870,6 +10030,29 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       selected = pending.ok && pending.candidates.length === 1 ? pending.candidates[0] : null;
       status = "File " + (index + 1) + " of " + files.length + " · " + file.name;
       draw();
+    }
+
+    function begin(chosen, target = board, note = "") {
+      if (!chosen.length) return;
+      scope = target; scanNote = note; files = chosen;
+      index = confirmed = skipped = duplicates = 0;
+      void readNext();
+    }
+
+    function findFor(node, duel) {
+      const target = duel ? {duels:[duel]} : board;
+      window.ArenaReceiptFolder?.mount(node, raw => {
+        const found = match(target, raw);
+        if (!found.ok) return "";
+        const saved = found.candidates.every(candidate => {
+          const preview = board.previewReceipt(candidate.id, found.receipt);
+          return preview.ok && !preview.added;
+        });
+        return saved ? "saved" : "matched";
+      }, (chosen, note) => {
+        begin(chosen, target, note);
+        panel?.querySelector("[data-receipt-heading]")?.focus();
+      });
     }
 
     function advance() { index++; void readNext(); }
@@ -9888,11 +10071,11 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         ' attacking wins. ' + preview.added + ' new batches · ' + preview.duplicates + ' already saved.</p>' : "";
       const confirm = preview?.ok && preview.added ? '<label class="trt-confirm"><input type="checkbox" data-receipt-confirm> I checked both teams’ gear, cubes and settings against this matchup.</label><button type="button" class="bd-primary" data-receipt-add disabled>Add verified batches</button>' : "";
       const error = pending && !pending.ok ? pending.error : preview && !preview.ok ? preview.error : "";
-      panel.innerHTML = '<section class="trt-receipt"><h3>Match EX-S result files</h3>' +
-        (!files.length ? '<label>Select receipts for these ' + (attack ? 'attacks' : 'defenses') +
+      panel.innerHTML = '<section class="trt-receipt"><h3 tabindex="-1" data-receipt-heading>Match EX-S result files</h3>' +
+        (!files.length ? '<div data-board-folder></div><label>Select receipts for these ' + (attack ? 'attacks' : 'defenses') +
         '<input type="file" accept=".json,application/json" multiple data-match-files></label>' +
         '<p>Record completed 90-second batches in English Arena EX-S with the <a href="https://naru-verse.github.io/arena-atlas/arena-atlas-exs-helper.zip">Atlas desktop helper</a>. Set 1 defends and Set 2 attacks.</p>' : "") +
-        '<p role="status">' + escape(status) + '</p>' + choices + review + stats +
+        '<p role="status">' + escape((files.length && scanNote ? scanNote + ' ' : '') + status) + '</p>' + choices + review + stats +
         (error ? '<p role="alert">' + escape(error) + '</p>' : "") + confirm +
         (pending ? '<button type="button" class="bd-button" data-match-next>' +
           (preview?.ok && !preview.added ? "Continue" : "Skip file") + '</button>' : "") +
@@ -9901,11 +10084,9 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const bind = (key, event, fn) => el(key)?.addEventListener(event, fn);
       bind("data-match-files", "change", event => {
         const chosen = Array.from(event.target.files);
-        if (!chosen.length) return;
-        files = chosen;
-        index = confirmed = skipped = duplicates = 0;
-        void readNext();
+        begin(chosen);
       });
+      findFor(el("data-board-folder"));
       bind("data-receipt-choice", "change", event => {
         selected = event.target.value === "" ? null : pending.candidates[Number(event.target.value)];
         draw();
@@ -9931,7 +10112,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         void readNext();
       });
     }
-    return {mount(target) { panel = target; draw(); }, stop() { generation++; files = []; pending = null; panel = null; }};
+    return {findFor, mount(target) { panel = target; draw(); }, stop() { generation++; files = []; pending = null; panel = null; }};
   }
   window.ArenaReceiptMatcher = Object.freeze({create, match});
 })();
@@ -10214,7 +10395,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         '<li>Open <b>Atlas · Arena EX-S trials</b> from your browser extensions, then start the page’s <b>🎲 ×10</b> and wait for it to finish. You can repeat after the cooldown. Select <b>Download result</b> in the helper and choose that JSON file here.</li>'+
         '</ol><p>Manual entry below also works on mobile.</p></details>'+
         (manual?'<p class="trt-receipt-summary">This matchup already has a manual total. Clear it below before importing receipts.</p>':
-          '<form class="trt-receipt-form" data-trial-receipt-form><label>Choose receipt JSON<input type="file" accept=".json,application/json" data-trial-receipt-file></label>'+
+          '<div data-duel-folder></div><form class="trt-receipt-form" data-trial-receipt-form><label>Choose receipt JSON<input type="file" accept=".json,application/json" data-trial-receipt-file></label>'+
           '<p class="trt-note">Read on this device. Previously saved batches are skipped.</p>'+review+'</form>')+
         '</section>';
     }
@@ -10264,6 +10445,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         '<p class="trt-status" data-trial-status role="status">'+safe(message)+'</p>'+
         '<details class="sc-matchups"><summary>How the comparison works</summary><p>Start each batch in the simulator. Enter the completed score here, or import a receipt from Arena EX-S. Saved scores survive a reload in this tab when browser session storage is available.</p><p>Keep lineup order, equipment, settings and defaults for unknown rival builds consistent across runs. If those conditions change, clear the old total and start a fresh batch.</p><p>Ranked options need a result for each rival pairing. The conservative score accounts for sample size and the least favorable rival. Special Arena ranks complete grids by the number of defenses with two favorable matchups, then by the weakest defense’s second-best lower bound. The least favorable lane assignment breaks remaining ties.</p><p><a href="https://arenadoro.app/article/fixed-inputs" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ArenaDoro defaults ↗</a> · <a href="https://nikke-synergy.com/arena-ex-s_en" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Arena EX-S skill coverage ↗</a></p></details></section>';
       matcher?.mount(host.querySelector('[data-auto-tests]'));
+      matcher?.findFor(host.querySelector('[data-duel-folder]'), duel);
     }
     function download(file) {
       const url=URL.createObjectURL(new Blob([file.json],{type:'application/json'}));

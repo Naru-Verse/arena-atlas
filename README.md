@@ -66,7 +66,7 @@ In Special Arena the grid shows each defense against each of the rival’s three
 
 Enter in-game defending wins and losses for the selected rival and build. The board shows each simulator’s sample size and the difference from the observed win rate. You can revise or clear the in-game totals. Trial records survive reloads in the same online tab when session storage is available. The standalone HTML keeps them in memory during the session.
 
-The EX-S receipt importer matches completed batches by both teams and their positions. When multiple builds match the same formation, select the build and check its settings before adding the result. Importing the same batch again adds no fights.
+The EX-S receipt importer matches completed batches by both teams and their positions. You can select the folder where you save Arena EX-S receipts and review the matching files for the current attack or defense. The scan runs locally. You can change or forget the folder in the importer. When multiple builds match the same formation, select the build and check its settings before adding the result. Importing the same batch again adds no fights.
 
 ## Checking for a new edition
 
