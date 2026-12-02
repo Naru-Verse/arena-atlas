@@ -9405,7 +9405,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const saved=JSON.parse(raw);
       if(![1,2].includes(saved.version)||!Array.isArray(saved.entries)||saved.entries.length>maxBatches)throw Error();
       for(const row of Array.isArray(saved.notes)?saved.notes:[]){
-        if(Array.isArray(row)&&keyPattern.test(row[0])&&Array.isArray(row[1]))buildNotes.set(row[0],row[1].filter(n=>typeof n==="string").slice(0,20));
+        if(Array.isArray(row)&&keyPattern.test(row[0])&&Array.isArray(row[1]))buildNotes.set(row[0],row[1].filter(n=>typeof n==="string").slice(0,100));
       }
       if(saved.version===2){
         if(!Array.isArray(saved.batches)||saved.batches.length>1000)throw Error();
@@ -9653,7 +9653,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       if(commit&&added){
         for(const [uuid,b] of newBatches)seenBatches.set(uuid,b);
         const notes=Array.isArray(warnings)?warnings.filter(w=>typeof w==="string").map(w=>w.slice(0,220)):[];
-        if(notes.length)buildNotes.set(key,[...new Set([...(buildNotes.get(key)||[]),...notes])].slice(0,20));
+        if(notes.length)buildNotes.set(key,[...new Set([...(buildNotes.get(key)||[]),...notes])].slice(0,100));
         sessionResults.set(key,{...interval(wins,losses),configId,receiptIds:activeIds});persist();
       }
       return {ok:true,method:"receipt",configId,added,duplicates,wins,losses,games:wins+losses,batchCount:activeIds.size};
@@ -10622,9 +10622,10 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   const available = () => document.documentElement.dataset.atlasExsHelper==="1.2";
   const setup = "Install or reload the Atlas desktop helper in Chrome or Edge, then reload this page.";
   function button(lane) {
-    return '<p class="bd-run-note">Running a trial prepares an autosaved EX-S draft in a new tab. Save any active draft you want to keep in EX-S first. Level, CP and gear can differ from this account.</p>'+
+    return '<p class="bd-run-note">EX-S uses a blank duel or the last draft prepared by Atlas. If you have an active lineup of your own, save it in EX-S and start a blank duel first. EX-S calculates its own CP from the simulated builds.</p>'+
       '<div class="bd-action-row"><button type="button" class="bd-primary" data-bd="run-exs" data-i="'+lane+'">Run 10 fights in Arena EX-S</button></div>'+
       '<p class="bd-run-state" role="status" aria-live="polite" data-run-lane="'+lane+'"></p>'+
+      '<details class="bd-handoff" data-run-builds hidden><summary>Simulator build settings</summary><ul></ul></details>'+
       '<details class="bd-handoff"><summary>Simulation settings and desktop helper</summary><p>Arena EX-S opens in a new tab. The helper sets both ordered teams and runs ten 90-second fights. Results show which settings used simulator presets.</p>'+
       '<p><a href="'+helper+'">Download the Chrome / Edge helper</a>. Extract the ZIP, turn on Developer mode in Extensions, and select Load unpacked. For a downloaded Arena-Atlas HTML, enable Allow access to file URLs. Reload this Atlas tab after installation.</p></details>';
   }
@@ -10639,8 +10640,15 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         const state=active.get(id), stats=id && board.get(id,"synergy-ex-s");
         const b=host.parentElement.querySelector('[data-bd="run-exs"]');
         if (b) b.disabled=!!state;
+        const warnings=stats?.warnings || [];
+        const totals=warnings.filter(w=>/^(?:DEF|ATK) simulated CP\b/.test(w));
+        const build=host.parentElement.querySelector("[data-run-builds]");
+        if(build) {
+          build.hidden=!warnings.length;
+          build.querySelector("ul").replaceChildren(...warnings.map(w=>{const li=document.createElement("li");li.textContent=w;return li;}));
+        }
         const last=stats ? "Arena EX-S recorded "+stats.losses+" attacking wins and "+stats.wins+
-          " defending wins across "+stats.games+" fights. "+(stats.warnings || []).join(" ") : "";
+          " defending wins across "+stats.games+" fights. "+totals.join(" ") : "";
         host.textContent=[state?.message || notes.get(id) || (!available() && !stats ? "One-time setup: Atlas desktop helper for Chrome or Edge." : ""),last].filter(Boolean).join(" ");
       }
     }
@@ -10663,7 +10671,8 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         if(update.type==="progress"){state.message=String(update.message).slice(0,320);paint();return;}
         if(update.type==="failed"){finish(String(update.message).slice(0,450));return;}
         if(update.type!=="done")return;
-        const warnings=Array.isArray(update.assumptions)?update.assumptions.filter(v=>typeof v==="string").slice(0,18):[];
+        const warnings=Array.isArray(update.assumptions)?update.assumptions.filter(v=>typeof v==="string").slice(0,100):[];
+        warnings.sort((a,b)=>Number(/^(?:DEF|ATK) simulated CP\b/.test(b))-Number(/^(?:DEF|ATK) simulated CP\b/.test(a)));
         const saved=board.importReceipt(id,update.receipt,"synergy-ex-s",warnings);
         finish(saved.ok ? (saved.added ? "Simulation complete." : "This batch was already recorded.") : saved.error);
       }
