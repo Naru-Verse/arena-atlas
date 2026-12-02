@@ -1,0 +1,23 @@
+name: Verify defense planner and rebuild editable guide
+on:
+  push:
+    branches: [build/defense-priorities]
+    paths: ['validation/**', '.github/workflows/defense-builder.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild both editions and validate the editable archive
+        run: python3 validation/build.py
+      - name: Record verified artifacts on this build branch
+        if: hashFiles('validation/pages.b64') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html offline/Arena-Atlas.html sw.js arena-atlas-source.zip
+          git commit -m "Rebuild and verify editable defense planner"
+          git push origin HEAD:refs/heads/build/defense-priorities
