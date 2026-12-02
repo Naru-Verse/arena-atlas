@@ -1,8 +1,8 @@
 /* Generated from the public Arena Atlas release. Regenerate with scripts/build-offline.py. */
 "use strict";
 
-const RELEASE = "3019a397528b50c906a4";
-const ASSETS = {"atlas-192.png":["sha256-IqiMXYyd+q19t2UgI+aHXpJN9BOpwsog39VLgjNr28o=","22a88c5d8c9d"],"atlas-512.png":["sha256-fbo2DG3/VGlD6X1ki1rJNl2JpXdUDvQry1/CFmSVEb8=","7dba360c6dff"],"index.html":["sha256-3tWYpCuJ76IMChwuLJ67APQfHpeB2A49kg+gGfIFXsU=","ded598a42b89"],"manifest.webmanifest":["sha256-6mDG04pTi7SiFNfrX1cUypimQXiV5En6oC0Guz4/9TY=","ea60c6d38a53"],"offline/Arena-Atlas.html":["sha256-/mz4j+FzU2chW13sTEkEB7MhLgHRunrEcEgB46hexTM=","fe6cf88fe173"]};
+const RELEASE = "559caeef825ee244b0a8";
+const ASSETS = {"atlas-192.png":["sha256-IqiMXYyd+q19t2UgI+aHXpJN9BOpwsog39VLgjNr28o=","22a88c5d8c9d"],"atlas-512.png":["sha256-fbo2DG3/VGlD6X1ki1rJNl2JpXdUDvQry1/CFmSVEb8=","7dba360c6dff"],"index.html":["sha256-qYxCgXsjTsBf7XwT/jUrqxQEu/eQAuKJyyArNDwcDsc=","a98c42817b23"],"manifest.webmanifest":["sha256-6mDG04pTi7SiFNfrX1cUypimQXiV5En6oC0Guz4/9TY=","ea60c6d38a53"],"offline/Arena-Atlas.html":["sha256-7nSsBfP7MRB5Dp7h1B6peDugqPQ2b41nNUkGlWsrpUA=","ee74ac05f3fb"]};
 const scope = new URL(self.registration.scope);
 const cachePrefix = "arena-atlas|" + scope.pathname + "|";
 const cacheName = cachePrefix + RELEASE;
@@ -32,6 +32,11 @@ self.addEventListener("message", event => {
   event.waitUntil(stagePublished(message.sha256)
     .then(() => reply.postMessage({ok:true}), () => reply.postMessage({ok:false})));
 });
+
+async function offlineShell() {
+  return (await caches.match(absolute("index.html?atlas-applied"), {cacheName})) ||
+    (await caches.match(absolute("index.html"), {cacheName})) || Response.error();
+}
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -64,7 +69,7 @@ async function navigate(request) {
     if (fresh.ok) return fresh;
   } catch { /* Offline, a network timeout, or Pages briefly unavailable. */ }
   finally { clearTimeout(timeout); }
-  return (await caches.match(absolute("index.html"), {cacheName})) || Response.error();
+  return offlineShell();
 }
 
 self.addEventListener("fetch", event => {
@@ -76,24 +81,31 @@ self.addEventListener("fetch", event => {
   if (request.mode === "navigate" && (url.pathname === scope.pathname || url.pathname === scope.pathname + "index.html") &&
       updateSHA && /^[a-f0-9]{64}$/.test(updateSHA)) {
     event.respondWith((async () => {
-      const cached = await caches.match(updateKey(updateSHA), {cacheName:stagedUpdates});
-      if (cached) return cached;
       try {
-        await stagePublished(updateSHA);
-        return (await caches.match(updateKey(updateSHA), {cacheName:stagedUpdates})) || Response.error();
+        const key = updateKey(updateSHA);
+        let updated = await caches.match(key, {cacheName:stagedUpdates});
+        if (!updated) {
+          await stagePublished(updateSHA);
+          updated = await caches.match(key, {cacheName:stagedUpdates});
+        }
+        if (!updated) throw Error("Verified page unavailable.");
+        const installed = await caches.open(cacheName);
+        // Keep the applied shell offline until the new worker finishes installing its other assets.
+        await installed.put(absolute("index.html?atlas-applied"), updated.clone());
+        return updated;
       } catch {
-        return (await caches.match(absolute("index.html"), {cacheName})) || Response.error();
+        return offlineShell();
       }
     })());
     return;
   }
   // Only release paths and the builder's exact version query are eligible.
-  if (url.search && !/^\?v=[0-9a-f]{12}$/.test(url.search)) return;
   const relative = url.pathname.slice(scope.pathname.length);
   if (request.mode === "navigate" && (!relative || relative === "index.html")) {
     event.respondWith(navigate(request));
     return;
   }
+  if (url.search && !/^\?v=[0-9a-f]{12}$/.test(url.search)) return;
   if (!Object.hasOwn(ASSETS,relative)) return;
   event.respondWith((async () => {
     const cached = await caches.match(absolute(relative), {cacheName});
