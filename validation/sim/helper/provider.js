@@ -151,7 +151,7 @@
   // spans before it gives those spans a layout box. All report copies must agree.
   const reports = () => all(document,".btr-multi-result").map(el=>el.textContent || "");
   const enabled = el => el && !el.disabled && el.getAttribute("aria-disabled")!=="true";
-  const graphPending = () => visible(document,"li").some(el=>clean(el.textContent)==="The graph is still being calculated. Please press again after it finishes.");
+  const graphPending = () => all(document,"li").some(el=>clean(el.textContent)==="The graph is still being calculated. Please press again after it finishes.");
   async function stableBatchButton() {
     let previous=null,since=0;
     return until(()=>{
@@ -203,6 +203,7 @@
       status("Opening the EX-S corrected battle report.");
       const launch=visible(document,"button.sim-battle-launch").find(enabled);
       if (!launch) throw Error("EX-S did not enable the corrected battle report for these teams.");
+      launch.scrollIntoView({block:"center"});
       launch.click();
       let batch=await stableBatchButton();
       check();
@@ -216,7 +217,7 @@
       });
       if (!batch.isConnected || !shown(batch) || !enabled(batch)) throw Error("The EX-S report changed before the batch could start.");
       status("Starting the native x10 batch at 90 seconds per fight.");
-      const observe=core.freshBatch();
+      let observe=core.freshBatch();
       let busy=false,tally=null;
       const sample=()=>{
         const texts=reports();
@@ -226,23 +227,33 @@
       const watcher=new MutationObserver(sample);
       watcher.observe(document.body,{subtree:true,childList:true,characterData:true});
       try {
-        const startDeadline=Date.now()+150000;
-        while(!busy) {
-          check(); batch.click(); sample();
-          await until(()=>{check();sample();return busy || graphPending();},20000,"EX-S did not start a fresh x10 batch. No fights were counted.",125);
-          if(busy) break;
-          status("EX-S is preparing its damage graph. It asks for another x10 attempt when the graph is ready.");
-          // EX-S can keep the earlier graph notice on the report even after an
-          // accepted run. Only retry a visible native rejection with no tally.
-          await pause(8000);
-          check(); sample();
-          if(busy) break;
-          if(Date.now()>startDeadline || !graphPending() || reports().some(text=>clean(text)))
-            throw Error("EX-S could not confirm a new x10 start after preparing the graph. No fights were counted.");
-          batch=await stableBatchButton();
+        const deadline=Date.now()+12*60000, retryUntil=Date.now()+150000;
+        const declined=()=>{
+          const texts=reports(),buttons=visible(document,"button.btr-multi-btn");
+          return texts.length && texts.every(text=>!clean(text)) && buttons.length && buttons.every(enabled) && graphPending();
+        };
+        while(!tally) {
+          observe=core.freshBatch(); busy=false;
+          check(); batch.scrollIntoView({block:"center"}); batch.click(); sample();
+          await until(()=>{check();sample();return busy || declined();},20000,"EX-S did not confirm a new x10 start. No fights were counted.",125);
+          if (busy) status("Running 10 native fights at 90 seconds per fight.");
+          // A graph rebuild can retract an initial loading message, replace
+          // both tally elements and re-enable x10 with an explicit retry notice.
+          let idleSince=0;
+          await until(()=>{
+            check(); sample();
+            if(tally) return true;
+            if(!declined()) {idleSince=0;return false;}
+            idleSince ||= Date.now();
+            return Date.now()-idleSince>=8000;
+          },Math.max(1,deadline-Date.now()),"EX-S did not return a fresh ten-fight tally. No result was recorded.",250);
+          if(tally) break;
+          if(Date.now()>retryUntil) throw Error("EX-S could not finish preparing its graph for x10. No fights were counted.");
+          status("EX-S postponed x10 until its damage graph is ready. Retrying the native batch.");
+          batch=await stableBatchButton(); sample();
+          if(tally) break;
+          if(!declined()) throw Error("The native x10 report changed during its retry. No fights were counted.");
         }
-        status("Running 10 native fights at 90 seconds per fight.");
-        await until(()=>{check();sample();return tally;},12*60000,"EX-S did not return a fresh ten-fight tally. No result was recorded.",125);
       } finally { watcher.disconnect(); }
       if(snapshot().fingerprint!==setup.fingerprint) throw Error("The EX-S build changed during these fights. No result was recorded.");
       const configId=await digest(setup.fingerprint);
