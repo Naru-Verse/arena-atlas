@@ -52,15 +52,16 @@ async function transport(){
 }
 async function card(){
   class Custom extends Event {constructor(type,input){super(type);this.detail=input.detail;}}
-  const window=new EventTarget(), document={documentElement:{dataset:{atlasExsHelper:"1.2"}}};
+  const window=new EventTarget(), document={documentElement:{dataset:{atlasExsHelper:"1.2"}},createElement:()=>({})};
   const all=read(uiPath);
   vm.runInNewContext(all.slice(all.indexOf("// Initiate a native EX-S x10 trial")), {window,document,CustomEvent:Custom,setTimeout,clearTimeout});
-  const button={dataset:{atlasGrant:id}}, status={dataset:{runLane:"0"},parentElement:{querySelector:()=>button}};
+  const button={dataset:{atlasGrant:id}}, list={replaceChildren(...wire){this.items=wire;}}, detail={querySelector:()=>list};
+  const status={dataset:{runLane:"0"},parentElement:{querySelector:s=>s==="[data-run-builds]"?detail:button}};
   const cards={isConnected:true,querySelectorAll:()=>[status]};let stats,imports=0;
   const board={duels:[{id:"correct",handoff:{packet}}],attackOptions:[{ids:["correct"]}],get:()=>stats,
     importReceipt(duel,receipt,provider,warnings) {
       assert.equal(duel,"correct");assert.equal(provider,"synergy-ex-s");
-      assert.equal(receipt.batches[0].attackWins,7);assert.equal(warnings[0],"test preset");
+      assert.equal(receipt.batches[0].attackWins,7);assert.equal(warnings[0],"DEF simulated CP 210,000 (Atlas 220,000).");
       stats={losses:7,wins:3,games:10,warnings};imports++;return {ok:true,added:1};
     }};
   const ctrl=window.ArenaOneClick.create(board,()=>{});
@@ -70,8 +71,9 @@ async function card(){
   const update=value=>window.dispatchEvent(new Custom("atlas-exs-update",{detail:JSON.stringify(value)}));
   update({id:"unrelated",type:"done",receipt:result});assert.equal(imports,0);
   update({id,type:"progress",message:"Working"});assert.equal(status.textContent,"Working");
-  update({id,type:"done",receipt:result,assumptions:["test preset"]});
-  assert.equal(imports,1);assert.equal(button.disabled,false);assert.match(status.textContent,/7 attacking wins and 3 defending wins/);assert.match(status.textContent,/test preset/);
+  update({id,type:"done",receipt:result,assumptions:[...Array.from({length:24},(_,i)=>"Test preset "+i),"DEF simulated CP 210,000 (Atlas 220,000).","ATK simulated CP 190,000 (Atlas 195,000)."]});
+  assert.equal(imports,1);assert.equal(button.disabled,false);assert.match(status.textContent,/7 attacking wins and 3 defending wins/);assert.match(status.textContent,/DEF simulated CP 210,000/);
+  assert.match(status.textContent,/ATK simulated CP 190,000/);assert.equal(list.items.length,26);assert.equal(detail.hidden,false);
   update({id,type:"done",receipt:result});assert.equal(imports,1);
   delete document.documentElement.dataset.atlasExsHelper;ctrl.run(0,0,button);assert.match(status.textContent,/Install or reload/);assert.equal(imports,1);
 }

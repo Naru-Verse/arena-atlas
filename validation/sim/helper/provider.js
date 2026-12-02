@@ -18,6 +18,9 @@
     throw Error(message);
   }
   const draftKey = "arena-atlas:exs:working-draft:v1";
+  // The provider initially renders partial teams while its data loads. Only
+  // this fully hydrated built-in example matched two independent clean profiles.
+  const starterId = "sha256:0ecfe0f24b5cde8bf9b1e85bcecbca33408c6846058efa1ff43445d412f1cfbe";
   const roleNames = {defender:"DEF",attacker:"ATK"};
   const slots = set => visible(set,".character-grid .character-slot");
   function teams() {
@@ -81,7 +84,8 @@
     const stage = getSlot(role,index).querySelector(".type-select");
     if (!stage) throw Error("The EX-S Burst stage selector is unavailable.");
     const stageValues=Array.from(stage.options,o=>o.value).filter(Boolean);
-    const preferred=stageValues.find(value=>key(value)===key(unit.stage)) || stage.value;
+    const stageKey=({"1":"i","2":"ii","3":"iii","all":"λ"})[key(unit.stage)] || key(unit.stage);
+    const preferred=stageValues.find(value=>key(value)===stageKey) || stage.value;
     const stages=[...new Set([preferred,...stageValues].filter(Boolean))];
     for (const value of stages) {
       check();
@@ -112,21 +116,26 @@
     const slot=()=>getSlot(role,index);
     const skillSelects=all(slot(),".skill-level-select");
     if (skillSelects.length!==3) throw Error("EX-S did not expose three skill levels for "+where+".");
-    unit.skillLevels?.forEach((level,i)=>{
-      if (level && !choose(all(slot(),".skill-level-select")[i],String(level)))
-        assumptions.add(where+" skill "+(i+1)+" uses EX-S level "+(all(slot(),".skill-level-select")[i]?.value||"preset")+" (requested "+level+").");
-    });
-    if (unit.core!=null && !choose(slot().querySelector(".convex-select"),String(unit.core)))
-      assumptions.add(where+" uses the EX-S dupe/core preset.");
+    for (let i=0;i<3;i++) {
+      const level=unit.skillLevels?.[i];
+      const setting=level ? [1,4,7,10].reduce((best,n)=>Math.abs(n-level)<Math.abs(best-level)?n:best) : 10;
+      if (!choose(all(slot(),".skill-level-select")[i],String(setting)))
+        throw Error("EX-S could not set skill "+(i+1)+" for "+where+".");
+      if(level && setting!==level) assumptions.add(where+" skill "+(i+1)+" uses EX-S level "+setting+" (requested "+level+").");
+    }
+    if (!choose(slot().querySelector(".convex-select"),String(unit.core ?? 0)))
+      throw Error("EX-S could not represent the dupe/core value for "+where+".");
     if (unit.level && !choose(slot().querySelector(".level-select"),String(unit.level)))
       assumptions.add(where+" uses EX-S level "+(slot().querySelector(".level-select")?.value||"preset")+" (account "+unit.level+").");
     const cube=slot().querySelector(".cube-select"), planned=unit.plannedArenaCube;
     if (!cube) throw Error("EX-S cube setting is unavailable for "+where+".");
     if (planned?.name && !["empty","remove"].includes(unit.cubeAction)) {
       const label=cubeLabels[key(planned.name.replace(/^(?:relic|tactical)\s+|\s+cube$/gi,""))];
-      const option=Array.from(cube.options).find(o=>clean(o.textContent)===label+" "+planned.level);
-      if (!option || !choose(cube,option.value)) assumptions.add(where+" uses EX-S cube "+(clean(cube.selectedOptions[0]?.textContent)||"preset")+" (requested "+planned.name+" "+(planned.level||"level unknown")+").");
-    } else if (["empty","remove"].includes(unit.cubeAction) && !choose(cube,"")) {
+      const option=Array.from(cube.options).find(o=>clean(o.textContent)===label+" "+(planned.level||1));
+      if (!choose(cube,option?.value || "")) throw Error("EX-S could not apply the cube setting for "+where+".");
+      if (!option) assumptions.add(where+" uses no EX-S cube (requested "+planned.name+" "+(planned.level||"level unknown")+").");
+      else if (!planned.level) assumptions.add(where+" uses "+planned.name+" level 1; its account level is unknown.");
+    } else if (!choose(cube,"")) {
       throw Error("EX-S could not remove the cube for "+where+".");
     }
     if (/skill(?:s)?\s+not\s+(?:yet|implemented)/i.test(slot().innerText)) assumptions.add(where+" has skills EX-S does not implement.");
@@ -135,7 +144,7 @@
   const reports = () => visible(document,".btr-multi-result").map(el=>el.innerText);
   const enabled = el => el && !el.disabled && el.getAttribute("aria-disabled")!=="true";
   const normalizedTeams = (actual,wanted) => actual.every((name,i)=>key(name)===key(wanted[i].name));
-  async function run(packet,status=()=>{}) {
+  async function execute(packet,status=()=>{}) {
     if (!core?.supportsURL(location.href) || packet?.format!=="arena-atlas.matchup.v1") throw Error("Open a complete Arena Atlas trial in the English Arena EX-S.");
     for (const role of Object.keys(roleNames)) {
       const units=packet[role]?.slots;
@@ -148,13 +157,19 @@
     const check = () => {if(edited || !core.supportsURL(location.href)) throw Error("The simulator was edited during this Atlas trial. No result was recorded.");};
     for(const type of ["click","input","change","dragstart"]) document.addEventListener(type,interaction,true);
     try {
-      const before=snapshot();
-      const originalId=await digest(before.fingerprint);
+      let before=snapshot();
+      let originalId=await digest(before.fingerprint);
       const known=localStorage.getItem(draftKey);
-      if ([...before.defense,...before.attack].some(Boolean) && originalId!==known)
+      const deadline=Date.now()+6000;
+      while(originalId!==starterId && originalId!==known && Date.now()<deadline) {
+        await pause(250); check();
+        before=snapshot();
+        originalId=await digest(before.fingerprint);
+      }
+      if ([...before.defense,...before.attack].some(Boolean) && originalId!==known && originalId!==starterId)
         throw Error("EX-S has a previously populated working draft. Save that draft using EX-S, then open a blank duel before running Atlas. Your current teams were preserved.");
       owned=true;
-      const assumptions=new Set(["EX-S supplies equipment, affection, collection and unreported build values. Its calculated CP is used for both sides. Ammo and Overload rolls from Atlas are not imported."]);
+      const assumptions=new Set(["EX-S supplies equipment, affection and collection settings and calculates CP. Unknown skills use level 10, unknown dupe/core uses zero and unknown cubes are empty. Atlas ammo and Overload rolls are not imported."]);
       for (const role of Object.keys(roleNames)) {
         for (const [i,unit] of packet[role].slots.entries()) {
           check(); status("Preparing "+roleNames[role]+" P"+(i+1)+" · "+unit.name);
@@ -199,6 +214,13 @@
         for(const type of ["click","input","change","dragstart"]) document.removeEventListener(type,interaction,true);
       }
     }
+  }
+  async function run(packet,status) {
+    if(!navigator.locks) throw Error("This browser cannot reserve the local EX-S working draft for a trial.");
+    return navigator.locks.request("arena-atlas:exs:trial",{ifAvailable:true},lock=>{
+      if(!lock) throw Error("Another Arena Atlas trial is already using this browser’s EX-S draft.");
+      return execute(packet,status);
+    });
   }
   globalThis.AtlasProvider=Object.freeze({run});
 })();

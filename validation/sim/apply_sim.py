@@ -39,6 +39,11 @@ def apply_sim(project, inputs):
     handoff=dist/"sim-handoff.js"
     handoff.write_text(once(handoff.read_text(encoding="utf-8"),"position:i+1, id:unit.id, name:unit.name,",
                             "position:i+1, id:unit.id, name:unit.name, stage:unit.stage,"),encoding="utf-8")
+    ledger=dist/"trial-comparison.js"
+    text=ledger.read_text(encoding="utf-8")
+    for anchor in ['row[1].filter(n=>typeof n==="string").slice(0,20)', '...(buildNotes.get(key)||[]),...notes])].slice(0,20)']:
+        text=once(text,anchor,anchor.replace('slice(0,20)','slice(0,100)'))
+    ledger.write_text(text,encoding="utf-8")
     helper = Path(project)/"companion-helper"
     manifest_path=helper/"manifest.json"
     manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
