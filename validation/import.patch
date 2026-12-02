@@ -111,7 +111,7 @@
 +      ' and start the local capture tool on your computer.</li>' +
 +      '<li>Choose <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your ShiftyPad roster.</li>' +
 +      '<li>In the capture tool, enter your share link, select <b>Live</b>, leave <b>Character codes</b> empty and choose <b>Capture roster</b>. Download the finished JSON.</li>' +
-+      '<li>Return here and choose <b>Find roster in folder</b>. Select Downloads or the folder where you saved it.</li></ol>' +
++      '<li>Save the JSON in a roster folder, such as <b>Downloads/Arena Atlas</b>. Return here and choose <b>Find roster in folder</b>, or open the JSON directly with <b>Import file</b>.</li></ol>' +
 +      '<p>This capture includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p></div></details>';
 +  }
 +  function folderPanel() {
@@ -547,6 +547,26 @@
    assert.equal(runtime.fetch("index.html","navigate","POST"),undefined);
    assert.equal(await (await runtime.fetch("./","navigate")).text(),"offline");
    assert.equal(await (await runtime.fetch("atlas-192.png")).text(),"offline");
+--- a/tests/profile-link.test.cjs
++++ b/tests/profile-link.test.cjs
+@@ -26,6 +26,17 @@
+   const [a,b]=await Promise.all([api.refreshAccount(true),api.refreshAccount(true)]);
+   assert.equal(calls.length,1);assert.equal(a.rows[0].cp,120000);assert.equal(b.lastSync,1);assert.match(a.lastSyncProblem,/ownership only/);
+ });
++test("a relay sign-in failure keeps the linked Global roster and its last successful timestamp",async()=>{
++  const {api,calls}=fixture({provider:()=>{throw Object.assign(new Error("NIKKE API could not sign in to BlaBlaLink."),{code:"provider-auth"});}});
++  const account=await api.refreshAccount(true);
++  assert.equal(calls.length,1);
++  assert.equal(account.linked,true);
++  assert.equal(account.lastSync,1);
++  assert.equal(account.rows[0].cpSource,"arena");
++  assert.equal(account.rows[0].cp,120000);
++  assert.equal(account.rows[0].cube,"Vigor");
++  assert.match(account.lastSyncProblem,/NIKKE API/);
++});
+ test("successful refresh uses the linked area and records when the common profile service responded",async()=>{
+   const {api,calls}=fixture({provider:()=>({rows:[{id:"noise",cp:130000,cpSource:"arena",arenaCubeEmpty:true}],detailLevel:"full",inputCount:1})});
+   const a=await api.refreshAccount(true);
 --- /dev/null
 +++ b/tests/roster-folder.test.cjs
 @@ -0,0 +1,93 @@
@@ -645,7 +665,7 @@
 +});
 --- /dev/null
 +++ b/tests/test-roster-folder-ui.cjs
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,221 @@
 +const assert = require('node:assert/strict');
 +const fs = require('node:fs/promises');
 +const http = require('node:http');
@@ -665,7 +685,12 @@
 +};
 +const lab = {
 +  schema:'nikke.shiftypad.sanitized.v3',
-+  units:[{name:'Jackal', arenaCombat:23015}, {name:'Centi', combat:12002}, {name:'Noise', arenaCombat:20001}],
++  // A sanitized capture supplies unit identities and build data without Arena CP.
++  units:[
++    {nameCode:1020, resourceId:111, displayName:'Jackal', level:350},
++    {nameCode:5021, resourceId:80, displayName:'Centi', level:350},
++    {nameCode:5074, resourceId:430, displayName:'Noise', level:350}
++  ],
 +  importOptions:{captureScope:'OWNED_ROSTER'}
 +};
 +const fixtures = [
@@ -694,7 +719,7 @@
 +function account(page) {
 +  return page.evaluate(() => {
 +    const {rows, linked} = window.ArenaDefenseUI.getAccount();
-+    return {rows:rows.map(r => [r.id, r.cp, r.cpSource]), linked};
++    return {rows:rows.map(r => [r.id, r.cp ?? null, r.cpSource ?? null]), linked};
 +  });
 +}
 +
@@ -782,7 +807,7 @@
 +  await page.getByRole('button', {name:'Import nikke-account-full-2026-12-01.json'}).focus();
 +  await page.keyboard.press('Enter');
 +  await page.getByText('Imported 3 recognized builds from nikke-account-full-2026-12-01.json.').waitFor();
-+  assert.deepEqual(await account(page), {rows:[['jackal',23015,'arena'],['centi',12002,'general'],['noise',20001,'arena']], linked:false});
++  assert.deepEqual(await account(page), {rows:[['jackal',null,null],['centi',null,null],['noise',null,null]], linked:false});
 +
 +  // Exercise an actual webkitdirectory FileList, including a nested folder and unrelated downloads.
 +  await page.getByRole('button', {name:'Replace roster'}).click();
@@ -792,12 +817,43 @@
 +  await fs.mkdir(path.join(folder, 'nested'));
 +  await fs.writeFile(path.join(folder, 'nested', 'nikke-account-nested.json'), JSON.stringify(lab));
 +  async function chooseDirectory() {
++    const input = page.locator('#df-folder[webkitdirectory]');
++    await input.evaluate(node => {
++      window.qaFolderEvents = [];
++      for (const type of ['input', 'change']) {
++        node.addEventListener(type, () => {
++          window.qaFolderEvents.push({
++            type, fileList:node.files instanceof FileList,
++            paths:Array.from(node.files, f => f.webkitRelativePath)
++          });
++        }, {once:true});
++      }
++    });
 +    const opened = page.waitForEvent('filechooser');
 +    await finder.click();
 +    const picker = await opened;
-+    assert.equal(await picker.element().getAttribute('webkitdirectory'), '');
-+    await picker.setFiles(folder);
-+    await candidates.first().waitFor();
++    assert.equal(await picker.element().evaluate(node => node === document.querySelector('#df-folder[webkitdirectory]')), true);
++    try {
++      // Playwright also waits for its own input listener after the upload. The app
++      // replaces this input during change. Confirm the browser-delivered FileList
++      // even when that secondary listener has not acknowledged the change yet.
++      const upload = input.setInputFiles(folder);
++      const delivered = page.waitForFunction(() => window.qaFolderEvents.some(e => e.type === 'change'));
++      await Promise.race([upload, delivered]);
++      await delivered;
++      await candidates.first().waitFor();
++    } catch (error) {
++      const state = await page.evaluate(() => ({
++        events:window.qaFolderEvents,
++        inputConnected:!!document.querySelector('#df-folder'),
++        candidates:document.querySelectorAll('[data-df="use-snapshot"]').length,
++        status:document.querySelector('.df-roster-folder [role="status"]')?.textContent
++      }));
++      throw new Error('Directory selection failed: ' + JSON.stringify(state), {cause:error});
++    }
++    const events = await page.evaluate(() => window.qaFolderEvents);
++    assert.ok(events.some(e => e.fileList && e.paths.length === fixtures.length + 1 &&
++      e.paths.some(name => name.endsWith('/nested/nikke-account-nested.json'))), 'Chrome should deliver all real paths before Atlas filters the selection');
 +    assert.equal(await candidates.count(), 2);
 +  }
 +  await chooseDirectory();
