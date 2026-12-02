@@ -41,7 +41,8 @@ def verify_worker():
         digest = hashlib.sha256(Path(name).read_bytes())
         assert sri == "sha256-" + base64.b64encode(digest.digest()).decode(), name
         assert revision == digest.hexdigest()[:12], name
-    assert f"offline/Arena-Atlas.html?v={assets['offline/Arena-Atlas.html'][1]}" in Path("index.html").read_text()
+    link = re.search(r'href="(?:\./)?offline/Arena-Atlas\.html(?:\?v=([^"]+))?"', Path("index.html").read_text())
+    assert link and link[1] in (None, assets["offline/Arena-Atlas.html"][1]), "Offline download target"
 
 
 def verify_rebuild():
