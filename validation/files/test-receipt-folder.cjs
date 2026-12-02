@@ -105,6 +105,7 @@ async function buildControls(page, url, side) {
     await local.getByText(/Access to the remembered folder was denied/).waitFor();
     await local.getByRole('button',{name:'Forget folder'}).click();
     await local.getByText('Folder connection forgotten.').waitFor();
+    await page.waitForFunction(()=>document.querySelector('[data-receipt-connection]').textContent==='');
     await buildControls(defense,url,'defense');
     await defense.waitForFunction(()=>!document.querySelector('[data-duel-folder] [data-find-receipts]').disabled);
     assert.equal(await local.locator('[data-receipt-connection]').innerText(),'');
@@ -119,7 +120,23 @@ async function buildControls(page, url, side) {
     await (await picker).setFiles(temp);
     await fallback.locator('[data-receipt-confirm]').waitFor();
     assert.match(await fallback.locator('#finder-test').innerText(),/1 matching receipt found/);
-    console.log('Verified exact attack and selected-defense review, skipped wrong and duplicate files, IndexedDB handle across pages/reload, denied permission, forget, folder input and individual file control.');
+
+    const manual = await context.newPage();
+    await buildControls(manual,url,'defense');
+    await manual.locator('[data-trial-receipt-file]').setInputFiles({name:'renamed-result.json',
+      mimeType:'application/json',buffer:Buffer.from(JSON.stringify(receipt))});
+    const form = manual.locator('[data-trial-receipt-form]');
+    await form.getByRole('checkbox').check();
+    await form.getByRole('button',{name:'Add 1 batch'}).click();
+    await manual.getByText('1 saved batch · 6 defense wins / 4 rival wins').waitFor();
+    await manual.evaluate(async () => {
+      const root=await navigator.storage.getDirectory(), directory=await root.getDirectoryHandle('many',{create:true});
+      for (let i=0;i<121;i++) await directory.getFileHandle('arena-atlas-exs-'+i+'.json',{create:true});
+      window.showDirectoryPicker=async()=>directory;
+    });
+    await manual.locator('[data-board-folder] [data-find-receipts]').click();
+    await manual.getByText(/Scan limit reached/).waitFor();
+    console.log('Verified exact attack and selected-defense review, skipped wrong and duplicate files, IndexedDB handle across pages/reload, denied permission, synchronized forget, folder fallback, manual receipt import and scan limits.');
   } finally {
     await browser.close(); await new Promise(resolve=>server.close(resolve));
     await fs.rm(temp,{recursive:true,force:true});

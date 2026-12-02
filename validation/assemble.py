@@ -51,6 +51,7 @@ def update_source(project):
         sys.path.insert(0, str(HERE / "sim"))
         from apply_sim import apply_sim
         apply_sim(project, HERE / "sim")
+        shutil.copyfile(HERE / "sim/test-one-click.cjs", project / "tests/test-one-click.cjs")
     if (HERE / "files/patch_folder.py").is_file():
         sys.path.insert(0, str(HERE / "files"))
         from patch_folder import patch_trial_ui
@@ -129,6 +130,8 @@ def validate(release, project):
                 for script in entry["js"]:
                     assert script in addon.namelist(), script
             print(f"Verified the {manifest['version']} helper and its registered scripts.")
+    if (project / "tests/test-one-click.cjs").exists():
+        subprocess.run(["node", project / "tests/test-one-click.cjs", project], check=True)
 
 
 def main():

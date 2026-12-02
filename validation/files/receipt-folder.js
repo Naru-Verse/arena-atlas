@@ -3,7 +3,7 @@
   'use strict';
   const maxEntries = 4000, maxCandidates = 120, maxSize = 256 * 1024;
   const receiptName = /^arena-atlas-exs-.+\.json$/i;
-  let directory = null, remembered = false, loading, busy = false;
+  let directory = null, remembered = false, loading, busy = false, channel;
 
   function storeHandle(action, value) {
     return new Promise((resolve, reject) => {
@@ -44,12 +44,23 @@
 
   async function restore() {
     try {
+      if (typeof window.BroadcastChannel === 'function') {
+        channel = new BroadcastChannel('arena-atlas-receipt-folder');
+        channel.onmessage = ({data}) => {
+          if (data !== null && (data?.kind !== 'directory' || typeof data.values !== 'function')) return;
+          directory = data; remembered = !!data; sync();
+        };
+      }
       const saved = await storeHandle('read');
       if (saved?.kind === 'directory' && typeof saved.values === 'function') {
         directory = saved; remembered = true;
       }
     } catch { /* The other picker and individual files also work with storage disabled. */ }
     finally { loading = null; sync(); }
+  }
+
+  function notifyTabs(handle) {
+    try { channel?.postMessage(handle); } catch { /* The saved setting also restores on navigation. */ }
   }
 
   function mount(target, classify, review) {
@@ -71,18 +82,19 @@
     if (loading === undefined) loading = restore();
     sync();
 
-    async function scan(entries, isHandle) {
+    async function scan(entries, handle) {
       let visited = 0, candidates = 0, saved = 0, limit = false, unreadable = 0;
       const matches = [];
+      const current = () => widget.isConnected && (!handle || directory === handle);
       tell('Checking for matching receipts…');
       for await (const entry of entries) {
-        if (!widget.isConnected) return;
+        if (!current()) return;
         if (++visited > maxEntries) { limit = true; break; }
-        if (isHandle ? entry.kind !== 'file' : entry.webkitRelativePath?.split('/').length > 2) continue;
+        if (handle ? entry.kind !== 'file' : entry.webkitRelativePath?.split('/').length > 2) continue;
         if (!receiptName.test(entry.name)) continue;
         if (++candidates > maxCandidates) { limit = true; break; }
         try {
-          const file = isHandle ? await entry.getFile() : entry;
+          const file = handle ? await entry.getFile() : entry;
           if (file.size < 1 || file.size > maxSize) continue;
           const outcome = classify(await file.text());
           if (outcome === 'saved') saved++;
@@ -92,7 +104,7 @@
           unreadable++;
         }
       }
-      if (!widget.isConnected) return;
+      if (!current()) return;
       const note = (matches.length ? matches.length + ' matching receipt' + (matches.length === 1 ? '' : 's') + ' found.' : 'No new matching receipts found.') +
         (saved ? ' Already recorded: ' + saved + '.' : '') +
         (unreadable ? ' Unreadable files: ' + unreadable + '.' : '') +
@@ -124,7 +136,7 @@
           handle = await window.showDirectoryPicker({id:'atlas-receipts',mode:'read',startIn:'downloads'});
           if (!widget.isConnected) return;
           directory = handle; remembered = false;
-          try { await storeHandle('write', handle); remembered = true; }
+          try { await storeHandle('write', handle); remembered = true; notifyTabs(handle); }
           catch { /* Permission and read access may be available only for this page. */ }
         } else if (await handle.queryPermission({mode:'read'}) !== 'granted' &&
                    await handle.requestPermission({mode:'read'}) !== 'granted') {
@@ -132,19 +144,19 @@
           tell('Access to the remembered folder was denied. Change the folder, forget it, or select individual files.');
           return;
         }
-        if (widget.isConnected) await scan(handle.values(), true);
+        if (widget.isConnected) await scan(handle.values(), handle);
       });
     }
     el('data-find-receipts').onclick = () => find(false);
     el('data-change-receipt-folder').onclick = () => find(true);
     el('data-forget-receipt-folder').onclick = () => void run(async () => {
-      if (remembered) await storeHandle('delete');
+      if (remembered) { await storeHandle('delete'); notifyTabs(null); }
       directory = null; remembered = false; fallbackButton.hidden = true;
       tell('Folder connection forgotten.');
     });
     fallbackButton.onclick = () => { fallback.value = ''; fallback.click(); };
     fallback.onchange = () => {
-      if (fallback.files?.length) void run(() => scan(fallback.files, false));
+      if (fallback.files?.length) void run(() => scan(fallback.files));
     };
   }
   window.ArenaReceiptFolder = Object.freeze({mount});

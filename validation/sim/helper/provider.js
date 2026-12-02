@@ -1,0 +1,204 @@
+// Drive the public English EX-S duel controls and observe its own ten-fight report.
+(() => {
+  "use strict";
+  const core = globalThis.AtlasReceiptCore;
+  const clean = text => String(text ?? "").replace(/\s+/g," ").trim();
+  const key = text => clean(text).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+  const shown = el => !!el?.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+  const all = (root, selector) => Array.from(root.querySelectorAll(selector));
+  const visible = (root, selector) => all(root,selector).filter(shown);
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function until(read, timeout, message, delay = 100) {
+    const deadline = Date.now()+timeout;
+    do {
+      const result = read();
+      if (result) return result;
+      await pause(delay);
+    } while (Date.now() < deadline);
+    throw Error(message);
+  }
+  const draftKey = "arena-atlas:exs:working-draft:v1";
+  const roleNames = {defender:"DEF",attacker:"ATK"};
+  const slots = set => visible(set,".character-grid .character-slot");
+  function teams() {
+    const sets = visible(document,"#sets .set");
+    if (sets.length !== 2) return null;
+    const result = {};
+    for (const [role,label] of Object.entries(roleNames)) {
+      const matches = sets.filter(set => clean(set.querySelector(".set-role-label")?.textContent) === label);
+      if (matches.length !== 1 || slots(matches[0]).length !== 5) return null;
+      result[role] = matches[0];
+    }
+    return result;
+  }
+  const portrait = slot => clean(slot.querySelector(".character-image img")?.alt);
+  function controls(root, outsideSlots = false) {
+    return visible(root,"select,input[type=number],input[type=range],input[type=checkbox],input[type=radio]")
+      .filter(el => !outsideSlots || !el.closest(".character-slot"))
+      .map(el => [el.classList.item(0) || el.type, el.tagName === "SELECT" ? clean(el.selectedOptions[0]?.textContent) :
+        /checkbox|radio/.test(el.type) ? el.checked : el.value]);
+  }
+  function snapshot() {
+    const sides = teams();
+    if (!sides) throw Error("The English EX-S duel no longer has one DEF and one ATK team with five slots.");
+    const saved = [sides.defender,sides.attacker].map(set => ({
+      slots: slots(set).map(slot => {
+        const field = selector => clean(visible(slot,selector)[0]?.innerText);
+        const gear = visible(slot,".equip-slot,.equip-option-trigger").map(el => [clean(el.innerText),
+          visible(el,"img").map(img => [clean(img.alt),new URL(img.src,location.href).pathname])]);
+        return {name:portrait(slot),cp:field(".combat-power"),stats:field(".final-info"),
+          cube:field(".cube-trigger"),controls:controls(slot),gear};
+      }), settings:controls(set,true)
+    }));
+    return {defense:saved[0].slots.map(s=>s.name),attack:saved[1].slots.map(s=>s.name),
+      fingerprint:JSON.stringify(saved),cp:saved.map(team => {
+        const cps=team.slots.map(slot=>/^Combat Power\s+([\d,]+)$/i.exec(slot.cp)?.[1]);
+        return cps.every(Boolean) ? cps.reduce((sum,n)=>sum+Number(n.replace(/,/g,"")),0) : null;
+      })};
+  }
+  async function digest(text) {
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+    return "sha256:"+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
+  }
+  function choose(select, value) {
+    if (!select || select.disabled || !Array.from(select.options).some(option=>option.value===value)) return false;
+    if (select.value !== value) {
+      select.value=value;
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    return select.value===value;
+  }
+  function getSlot(role,index) {
+    const sides=teams();
+    if (!sides) throw Error("EX-S changed its team controls during setup.");
+    return slots(sides[role])[index];
+  }
+  function closePicker() {
+    const close=document.querySelector("#modalClose");
+    if(shown(close)) close.click();
+  }
+  async function pickCharacter(role,index,unit,check) {
+    const stage = getSlot(role,index).querySelector(".type-select");
+    if (!stage) throw Error("The EX-S Burst stage selector is unavailable.");
+    const stageValues=Array.from(stage.options,o=>o.value).filter(Boolean);
+    const preferred=stageValues.find(value=>key(value)===key(unit.stage)) || stage.value;
+    const stages=[...new Set([preferred,...stageValues].filter(Boolean))];
+    for (const value of stages) {
+      check();
+      if (key(portrait(getSlot(role,index))) === key(unit.name)) return;
+      if (!choose(getSlot(role,index).querySelector(".type-select"),value)) continue;
+      getSlot(role,index).querySelector(".character-image")?.click();
+      const dialog=await until(()=>visible(document,"#characterModal")[0],2500,"EX-S could not open the character list.");
+      const tabs=visible(dialog,".tab-button");
+      for (const tab of tabs) {
+        check(); tab.click();
+        await pause(15);
+        const candidates=visible(dialog,".character-grid-modal.active .modal-character");
+        const matches=candidates.filter(card=>key(card.querySelector("img[alt]")?.alt)===key(unit.name));
+        if (matches.length>1) throw Error("EX-S lists more than one character matching "+unit.name+".");
+        if (!matches.length) continue;
+        matches[0].click();
+        await until(()=>key(portrait(getSlot(role,index)))===key(unit.name),3000,"EX-S did not confirm "+unit.name+" in "+roleNames[role]+" P"+(index+1)+".");
+        return;
+      }
+      closePicker();
+    }
+    throw Error("EX-S does not offer "+unit.name+" in its current English character lists. No fights were counted.");
+  }
+  const cubeLabels={tempering:"Reduction",vigor:"HP",quantum:"Quantum",adjutant:"Charge Spd",resilience:"Reload Spd",
+    bastion:"Ammo Charge",assault:"Hit Rate",onslaught:"Charge DMG",wingman:"Max Ammo"};
+  function configureBuild(role,index,unit,assumptions) {
+    const where=roleNames[role]+" P"+(index+1)+" "+unit.name;
+    const slot=()=>getSlot(role,index);
+    const skillSelects=all(slot(),".skill-level-select");
+    if (skillSelects.length!==3) throw Error("EX-S did not expose three skill levels for "+where+".");
+    unit.skillLevels?.forEach((level,i)=>{
+      if (level && !choose(all(slot(),".skill-level-select")[i],String(level)))
+        assumptions.add(where+" skill "+(i+1)+" uses EX-S level "+(all(slot(),".skill-level-select")[i]?.value||"preset")+" (requested "+level+").");
+    });
+    if (unit.core!=null && !choose(slot().querySelector(".convex-select"),String(unit.core)))
+      assumptions.add(where+" uses the EX-S dupe/core preset.");
+    if (unit.level && !choose(slot().querySelector(".level-select"),String(unit.level)))
+      assumptions.add(where+" uses EX-S level "+(slot().querySelector(".level-select")?.value||"preset")+" (account "+unit.level+").");
+    const cube=slot().querySelector(".cube-select"), planned=unit.plannedArenaCube;
+    if (!cube) throw Error("EX-S cube setting is unavailable for "+where+".");
+    if (planned?.name && !["empty","remove"].includes(unit.cubeAction)) {
+      const label=cubeLabels[key(planned.name.replace(/^(?:relic|tactical)\s+|\s+cube$/gi,""))];
+      const option=Array.from(cube.options).find(o=>clean(o.textContent)===label+" "+planned.level);
+      if (!option || !choose(cube,option.value)) assumptions.add(where+" uses EX-S cube "+(clean(cube.selectedOptions[0]?.textContent)||"preset")+" (requested "+planned.name+" "+(planned.level||"level unknown")+").");
+    } else if (["empty","remove"].includes(unit.cubeAction) && !choose(cube,"")) {
+      throw Error("EX-S could not remove the cube for "+where+".");
+    }
+    if (/skill(?:s)?\s+not\s+(?:yet|implemented)/i.test(slot().innerText)) assumptions.add(where+" has skills EX-S does not implement.");
+    if (unit.favoritePhase && unit.favoritePhase!==3) assumptions.add(where+" Favorite Item phase "+unit.favoritePhase+" is not modeled separately.");
+  }
+  const reports = () => visible(document,".btr-multi-result").map(el=>el.innerText);
+  const enabled = el => el && !el.disabled && el.getAttribute("aria-disabled")!=="true";
+  const normalizedTeams = (actual,wanted) => actual.every((name,i)=>key(name)===key(wanted[i].name));
+  async function run(packet,status=()=>{}) {
+    if (!core?.supportsURL(location.href) || packet?.format!=="arena-atlas.matchup.v1") throw Error("Open a complete Arena Atlas trial in the English Arena EX-S.");
+    for (const role of Object.keys(roleNames)) {
+      const units=packet[role]?.slots;
+      if (units?.length!==5 || units.some((s,i)=>s?.position!==i+1 || !s.name) || new Set(units.map(u=>key(u.name))).size!==5)
+        throw Error("Each team must have five distinct Nikkes in P1–P5 order.");
+    }
+    await until(teams,30000,"EX-S did not load both five-position teams.");
+    let edited=false,owned=false;
+    const interaction = e => { if(e.isTrusted && e.target instanceof Element && e.target.closest("#sets,#characterModal,#cubeModal,.btr-multi-btn,.sim-battle-launch")) edited=true; };
+    const check = () => {if(edited || !core.supportsURL(location.href)) throw Error("The simulator was edited during this Atlas trial. No result was recorded.");};
+    for(const type of ["click","input","change","dragstart"]) document.addEventListener(type,interaction,true);
+    try {
+      const before=snapshot();
+      const originalId=await digest(before.fingerprint);
+      const known=localStorage.getItem(draftKey);
+      if ([...before.defense,...before.attack].some(Boolean) && originalId!==known)
+        throw Error("EX-S has a previously populated working draft. Save that draft using EX-S, then open a blank duel before running Atlas. Your current teams were preserved.");
+      owned=true;
+      const assumptions=new Set(["EX-S supplies equipment, affection, collection and unreported build values. Its calculated CP is used for both sides. Ammo and Overload rolls from Atlas are not imported."]);
+      for (const role of Object.keys(roleNames)) {
+        for (const [i,unit] of packet[role].slots.entries()) {
+          check(); status("Preparing "+roleNames[role]+" P"+(i+1)+" · "+unit.name);
+          await pickCharacter(role,i,unit,check);
+          configureBuild(role,i,unit,assumptions);
+        }
+        if (!choose(teams()[role].querySelector(".simulation-duration-select"),"5400"))
+          throw Error("EX-S does not offer the 90-second duration for "+roleNames[role]+".");
+      }
+      const sides=teams();
+      if (!Object.values(sides).every(set=>clean(set.querySelector(".simulation-duration-select")?.selectedOptions[0]?.textContent)==="1m30s"))
+        throw Error("EX-S did not retain the 90-second duration for both teams.");
+      check();
+      status("Opening the EX-S corrected battle report.");
+      const launch=visible(document,"button.sim-battle-launch").find(enabled);
+      if (!launch) throw Error("EX-S did not enable the corrected battle report for these teams.");
+      launch.click();
+      const batch=await until(()=>visible(document,"button.btr-multi-btn").find(enabled),45000,"EX-S did not enable the native x10 report.");
+      check();
+      if (core.report(reports())==="busy") throw Error("Another x10 is already running on this report.");
+      const setup=snapshot();
+      if (!normalizedTeams(setup.defense,packet.defender.slots) || !normalizedTeams(setup.attack,packet.attacker.slots))
+        throw Error("EX-S did not retain the exact ten ordered characters.");
+      ["defender","attacker"].forEach((role,i)=>{
+        const recorded=packet[role].cp;
+        if(setup.cp[i]!=null) assumptions.add(roleNames[role]+" simulated CP "+setup.cp[i].toLocaleString("en-US")+(recorded?" (Atlas "+recorded.toLocaleString("en-US")+")":"")+".");
+      });
+      status("Running 10 native fights at 90 seconds per fight.");
+      const observe=core.freshBatch();
+      batch.click();
+      let tally=observe(reports());
+      if (!tally) tally=await until(()=>{check(); return observe(reports());},12*60000,"EX-S did not return a fresh ten-fight tally. No result was recorded.",125);
+      if(snapshot().fingerprint!==setup.fingerprint) throw Error("The EX-S build changed during these fights. No result was recorded.");
+      const configId=await digest(setup.fingerprint);
+      check();
+      return {receipt:{schema:"arena-atlas.synergy-results.v1",provider:"synergy-ex-s",page:core.page,durationSeconds:90,
+        defense:setup.defense,attack:setup.attack,configId,batches:[{id:crypto.randomUUID(),at:new Date().toISOString(),...tally}]},assumptions:[...assumptions]};
+    } finally {
+      try {
+        if(owned && !edited) {closePicker();localStorage.setItem(draftKey,await digest(snapshot().fingerprint));}
+      } finally {
+        for(const type of ["click","input","change","dragstart"]) document.removeEventListener(type,interaction,true);
+      }
+    }
+  }
+  globalThis.AtlasProvider=Object.freeze({run});
+})();
