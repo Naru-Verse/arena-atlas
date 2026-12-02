@@ -1,0 +1,112 @@
+[
+  {
+    "group": "Special Arena defenses",
+    "author": "Umiro",
+    "language": "JP / CN",
+    "date": "20 Nov 2026",
+    "title": "Ten sets of three defenses",
+    "detail": "Version 1.3 presents 30 squads as ten sets. Compare all three teams in a set against your available units before borrowing a single squad. Umiro also describes drawing on personal builds, popular Champion teams and reader submissions.",
+    "url": "https://www.bilibili.com/video/BV1CjsB6GEAy/",
+    "creator": "https://x.com/umirooooo",
+    "companion": ["How Umiro chose the templates", "https://x.com/umirooooo/status/2105933313898889299"]
+  },
+  {
+    "group": "Special Arena defenses",
+    "author": "Arena Wakaran",
+    "language": "JP",
+    "date": "23 Nov 2026",
+    "title": "Three generations of Special Arena teams",
+    "detail": "The video presents ten sets from the fourth anniversary alongside ten from August and ten from June. Start with the anniversary chapter for newer units. Compare the older sets separately when studying how a formation changed.",
+    "url": "https://www.youtube.com/watch?v=CQDotJbgRU8&t=84s",
+    "creator": "https://www.youtube.com/@nikke_arena"
+  },
+  {
+    "group": "Special Arena defenses",
+    "author": "Winki11",
+    "language": "CN",
+    "date": "8 Nov 2026",
+    "title": "Scarlet: Goddeath formations after the Arena update",
+    "detail": "A four-minute team chart from the first regular season, in the creator’s global-server series. Use the chart to identify partners for Scarlet: Goddeath and check the order against a dated battle record.",
+    "url": "https://www.bilibili.com/video/BV1S6WE6cEvi/"
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Nulx00",
+    "language": "JP",
+    "date": "27 Sep 2026",
+    "title": "When CP obscures a Privaty stun test",
+    "detail": "The player compared teams of similar opening speed but reported a CP penalty in the third round. The quoted power gap covers the full set. To repeat the test, record the two squads’ Arena CP and watch whether the original Privaty lands her stun before the opposing Burst.",
+    "url": "https://x.com/nulx00/status/2104166072903749946",
+    "creator": "https://x.com/nulx00",
+    "match": [["privaty"]],
+    "hint": "Testing Privaty’s stun? Record both squads’ Arena CP and check which effect lands first. Nulx00’s September test illustrates why a loss with a CP deficit leaves the timing question open."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Arena Wakaran",
+    "language": "JP",
+    "date": "20 Oct 2026",
+    "title": "Trina’s first shot from P1",
+    "detail": "At 16:00 the creator explains a Trina example with 0% charge speed. The first shot takes 38 frames from P1 in that setup. Check position and charge-speed gear when comparing a replay to a gauge projection.",
+    "url": "https://www.youtube.com/watch?v=HspZzQqdkDY&t=960s",
+    "creator": "https://www.youtube.com/@nikke_arena",
+    "first": "trina",
+    "hint": "Trina occupies P1 here. Compare your charge speed and first shot with the creator’s 0% charge-speed example at 16:00."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Umiro and Pengpeng",
+    "language": "JP / KR",
+    "date": "30 Nov 2026",
+    "title": "Noah’s charge speed alongside Marian: Queen",
+    "detail": "Umiro proposes testing Marian’s position and about 25% charge speed on Noah in Champion. The original Korean post counts the cube in that figure. Record both positions, actual charge speed and the first Burst before changing the build.",
+    "url": "https://x.com/umirooooo/status/2127526140894183576",
+    "companion": ["Original Korean setup", "https://x.com/nikke_pengpeng/status/2127433923844346356"],
+    "match": [["noah", "marian-queen"]],
+    "hint": "For Noah with Marian: Queen, compare Marian’s slot and Noah’s total charge speed, including her cube, with Umiro’s Champion timing hypothesis."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "NIKKE Essentials",
+    "language": "KR",
+    "date": "8 Sep 2026",
+    "title": "Who can receive Biscuit’s protection?",
+    "detail": "The Korean guide builds a frontline around Biscuit’s Skill 2, which protects a Defender who falls below the HP threshold. Inspect the intended ally’s class when substituting a frontline unit.",
+    "url": "https://nikke.beomtachi.com/tier-lists/pvp-arena/",
+    "match": [["biscuit"]],
+    "hint": "Identify the Defender intended to receive Biscuit’s Skill 2. A frontline Attacker or Supporter changes this protection plan."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Bahamut community",
+    "language": "ZH-TW",
+    "date": "Historical guide",
+    "title": "How incoming attacks can accelerate a Jackal opener",
+    "detail": "The guide works through a Scarlet and Jackal opening where enemy attacks change the time to Full Burst. Use the example to check incoming hits in a replay. Its positioning advice predates the October 2026 targeting update.",
+    "url": "https://forum.gamer.com.tw/C.php?bsn=36390&page=1&snA=11696",
+    "match": [["scarlet", "jackal"]],
+    "hint": "When original Scarlet and Jackal burst earlier than projected, compare the number of incoming hits in the replay."
+  },
+  {
+    "group": "Champion observations",
+    "author": "KookminTree / GameMeca",
+    "language": "KR",
+    "date": "26 Nov 2026",
+    "title": "Sin: Swift Bunny and Guilty: Mighty Bunny in Champion",
+    "detail": "In one regular-season-two group, the outlet counted 320 squads across 64 players. Two players fielded Sin: Swift Bunny and three fielded Guilty: Mighty Bunny. A quarterfinalist kept all five formations and exchanged squads 1 and 5.",
+    "url": "https://trees.gamemeca.com/view.php?gid=1784232",
+    "match": [["sin-swift-bunny"], ["guilty-mighty-bunny"]],
+    "hint": "In one 64-player Champion group, two players fielded Sin: Swift Bunny and three fielded Guilty: Mighty Bunny. The counts measure adoption in that group."
+  },
+  {
+    "group": "Champion observations",
+    "author": "Climber",
+    "language": "JP",
+    "date": "22 Nov 2026",
+    "title": "Two Scarlet: Goddeath samples with different sizes",
+    "detail": "In the first regular Champion season from the round of 64 to the final, Climber reports 56.3% over 16 appearances for Noise, Scarlet: Goddeath, Rumani, Blanc and Jackal. The Rapunzel, Nayuta, Scarlet: Goddeath, Helm and Snow White: Heavy Arms formation won all five appearances. The author leaves the slot order open and gives no separate figures for attack and defense.",
+    "url": "https://note.com/climber_nikke/n/n43ad0471673b",
+    "match": [["noise","scarlet-goddeath","rumani","blanc","jackal"], ["rapunzel","nayuta","scarlet-goddeath","helm","snow-white-heavy-arms"]],
+    "hint": "Climber recorded these five identities as a set. Read the sample size alongside the result. The published figures do not resolve the defending side, slot order or Favorite Item phase."
+  }
+]

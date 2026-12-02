@@ -45,8 +45,8 @@ def run_builder(project, output):
 
 def update_source(project):
     dist = project / "dist"
-    if (HERE / "integrate.py").is_file():
-        apply_research(dist)
+    subprocess.run([sys.executable, HERE / "integrate.py", dist / "data/community-research.js",
+                    dist / "app.js", dist / "defense-ui.js"], check=True)
     updater = (HERE / "updater.js").read_text().strip()
     lab = dist / "lab.js"
     lab.write_text(lab.read_text().rstrip() + "\n\n" + updater + "\n")
@@ -62,6 +62,7 @@ def update_source(project):
     sw = project / "scripts/worker-template.mjs"
     sw.write_text(patch_worker(sw.read_text()))
     shutil.copyfile(HERE / "build-offline.py", project / "scripts/build-offline.py")
+    shutil.copyfile(HERE / "test-release-worker.cjs", project / "tests/test-release-worker.cjs")
     readme = project / "README.md"
     text = readme.read_text()
     section = "## Checking for a new edition"
@@ -83,6 +84,7 @@ def validate(release, project):
         assert record["sha256"][path] == hashlib.sha256(page.read_bytes()).hexdigest(), path
         for test in CHECKS:
             subprocess.run(["node", project / "scripts" / test, page], check=True)
+    subprocess.run(["node", project / "tests/test-release-worker.cjs", release / "sw.js"], check=True)
     sw = (release / "sw.js").read_text()
     assets = json.loads(re.search(r"^const ASSETS = (\{.*\});$", sw, re.M)[1])
     for name, (sri, revision) in assets.items():
@@ -107,7 +109,7 @@ def main():
         validate(rebuilt, released_source)
         patch = {}
         for name in PRODUCTS:
-            old = (REPO / name).read_bytes() if (REPO / name).exists() else b""
+            old = b"" if name == "release.json" else (REPO / name).read_bytes()
             new = (release / name).read_bytes()
             patch[name] = transfer(old, new)
         for name in (*PRODUCTS, "arena-atlas-source.zip", "README.md"):

@@ -36,24 +36,43 @@ self.addEventListener("message", event => {
   if (request.mode === "navigate" && (url.pathname === scope.pathname || url.pathname === scope.pathname + "index.html") &&
       updateSHA && /^[a-f0-9]{64}$/.test(updateSHA)) {
     event.respondWith((async () => {
-      const cached = await caches.match(updateKey(updateSHA), {cacheName:stagedUpdates});
-      if (cached) return cached;
       try {
-        await stagePublished(updateSHA);
-        return (await caches.match(updateKey(updateSHA), {cacheName:stagedUpdates})) || Response.error();
+        const key = updateKey(updateSHA);
+        let updated = await caches.match(key, {cacheName:stagedUpdates});
+        if (!updated) {
+          await stagePublished(updateSHA);
+          updated = await caches.match(key, {cacheName:stagedUpdates});
+        }
+        if (!updated) throw Error("Verified page unavailable.");
+        const installed = await caches.open(cacheName);
+        // Keep the applied shell offline until the new worker finishes installing its other assets.
+        await installed.put(absolute("index.html?atlas-applied"), updated.clone());
+        return updated;
       } catch {
-        return (await caches.match(absolute("index.html"), {cacheName})) || Response.error();
+        return offlineShell();
       }
     })());
     return;
   }
 '''
     old_cleanup = 'name.startsWith(cachePrefix) && name !== cacheName'
-    for marker in (head, guard, old_cleanup):
+    fallback = '  return (await caches.match(absolute("index.html"), {cacheName})) || Response.error();'
+    helper = '''async function offlineShell() {
+  return (await caches.match(absolute("index.html?atlas-applied"), {cacheName})) ||
+    (await caches.match(absolute("index.html"), {cacheName})) || Response.error();
+}
+
+'''
+    nav_query = '  if (url.search && !/^\\?v=[0-9a-f]{12}$/.test(url.search)) return;'
+    asset_guard = '  if (!Object.hasOwn(ASSETS,relative)) return;'
+    for marker in (head, guard, old_cleanup, nav_query, asset_guard, fallback):
         if text.count(marker) != 1:
             raise ValueError(f"Unexpected Arena Atlas worker format at {marker!r}")
-    return (text.replace(head, insert + head)
+    return (text.replace(head, insert + helper + head)
+            .replace(fallback, '  return offlineShell();')
             .replace(guard, nav + guard)
+            .replace(nav_query + '\n', '')
+            .replace(asset_guard, nav_query + '\n' + asset_guard)
             .replace(old_cleanup, old_cleanup + ' && name !== stagedUpdates'))
 
 
