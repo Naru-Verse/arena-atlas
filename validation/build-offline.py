@@ -11,7 +11,7 @@ import shutil
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1] / 'dist'
 OUTPUT = ROOT / 'offline/Arena-Atlas.html'
@@ -224,7 +224,10 @@ if __name__ == '__main__':
         with ZipFile(pages / 'arena-atlas-exs-helper.zip', 'w', compression=ZIP_DEFLATED) as archive:
             for path in helper_files:
                 if 'tests' not in path.relative_to(helper).parts and path.suffix in ('.js', '.json', '.html', '.css', '.md', '.png', '.svg'):
-                    archive.write(path, path.relative_to(helper))
+                    entry = ZipInfo(path.relative_to(helper).as_posix(), (1980, 1, 1, 0, 0, 0))
+                    entry.create_system = 3
+                    entry.external_attr = 0o100644 << 16
+                    archive.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED)
         write_release_manifest(pages)
         write_worker(pages)
         with ZipFile(pages / 'arena-atlas-source.zip', 'w', compression=ZIP_DEFLATED) as archive:

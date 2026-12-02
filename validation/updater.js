@@ -87,7 +87,12 @@
       return await read(response);
     } finally { clearTimeout(clock); }
   }
-  const manifest = () => request(publicFile("release.json"),12000,async res=>validate(await res.json()));
+  let checkNumber = 0;
+  function manifest(fresh = false) {
+    const url = new URL(publicFile("release.json"));
+    if (fresh) url.searchParams.set("atlas-check",Date.now() + "-" + (++checkNumber));
+    return request(url.href,12000,async res=>validate(await res.json()));
+  }
   function describe() {
     if (release.build === LOCAL_BUILD)
       show("current","This " + (copy ? "file" : "build") + " matches the published version " + format(release.build) + ".");
@@ -105,13 +110,13 @@
       error instanceof TypeError ? "The release server could not be reached." : error?.message || "The release could not be checked.") +
       " You can keep using this build and check again.");
   }
-  async function check() {
+  async function check(fresh = false) {
     if (job) return;
     if (navigator.onLine === false) { show("offline",offlineText); return; }
     job = true;
     show("checking","Checking the published Arena Atlas version…");
     try {
-      const next = await manifest();
+      const next = await manifest(fresh);
       if (release?.build !== next.build || release.sha256[path] !== next.sha256[path]) clearDownload();
       release = next;
       lastChecked = Date.now();
@@ -143,7 +148,7 @@
     job = true;
     show("applying",copy ? "Verifying the new offline file…" : "Verifying the new site build…");
     try {
-      release = await manifest();
+      release = await manifest(true);
       if (release.build <= LOCAL_BUILD) { describe(); return; }
       const expected = release.sha256[path];
       if (copy || !navigator.serviceWorker?.controller) {
@@ -172,10 +177,10 @@
   function open() {
     external.href = official.href + location.hash;
     if (!dialog.open) dialog.showModal();
-    if (["unchecked","error","offline"].includes(status) || Date.now()-lastChecked > 300000) check();
+    check(true);
   }
   button.addEventListener("click",open);
-  field("check").addEventListener("click",check);
+  field("check").addEventListener("click",()=>check(true));
   field("apply").addEventListener("click",apply);
   field("close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>button.focus({preventScroll:true}));
