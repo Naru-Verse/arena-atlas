@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -55,7 +56,8 @@ def verify_rebuild():
         source = builder.parent.parent
         output = dest / "rebuilt"
         subprocess.run([sys.executable, builder, "--pages-dir", output], cwd=source, check=True)
-        for name in ("index.html", "offline/Arena-Atlas.html"):
+        pages = ("index.html", "offline/Arena-Atlas.html")
+        for name in pages:
             expected = Path(name).read_text()
             actual = (output / name).read_text()
             scripts = lambda s: [v.strip() for v in re.findall(r"<script>(.*?)</script>", s, re.S)]
@@ -68,6 +70,7 @@ def verify_rebuild():
             if expected != actual:
                 for line in list(difflib.unified_diff(shell(expected).splitlines(), shell(actual).splitlines(), n=1))[:24]:
                     print(line[:200])
+            assert re.sub(r"\s+", "", shell(expected)) == re.sub(r"\s+", "", shell(actual)), f"{name}: markup mismatch"
             # CSS blocks can be joined in the archive builder. Check the rules that
             # were added in this release are present after a source rebuild.
             css = lambda h: re.findall(r"<style>(.*?)</style>", h, re.S)
@@ -76,9 +79,30 @@ def verify_rebuild():
             for block in css(expected):
                 if block not in old and block.strip() not in compiled:
                     raise ValueError(f"{name}: new stylesheet missing from the editable build")
-        test = source / "scripts/test-defense-priorities.cjs"
-        if test.exists():
-            subprocess.run(["node", test, output / "index.html", output / "offline/Arena-Atlas.html"], check=True)
+        if Path("validation/pages.b64").exists():
+            tests = ["test-defense-priorities.cjs", "test-scout-coverage.cjs"]
+            for name in tests:
+                for page in pages:
+                    subprocess.run(["node", source / "scripts" / name, output / page], check=True)
+            canonical = {}
+            for name in (*pages, "sw.js"):
+                old = Path(name).read_bytes()
+                new = (output / name).read_bytes()
+                if old != new:
+                    canonical[name] = transfer_patch(old, new)
+                shutil.copyfile(output / name, name)
+            raw = json.dumps(canonical, ensure_ascii=False, separators=(",", ":")).encode()
+            Path("validation/canonical-pages.b64").write_bytes(base64.b64encode(gzip.compress(raw, mtime=0)))
+            verify_worker()
+
+
+def transfer_patch(before, after):
+    a = before.decode().split("\n")
+    b = after.decode().split("\n")
+    originals = {line: i for i, line in enumerate(a)}
+    ops = [[x, y, [originals.get(s, s) for s in b[u:v]]]
+           for kind, x, y, u, v in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if kind != "equal"]
+    return [git_blob(before), git_blob(after), ops]
 
 
 def main():
@@ -91,9 +115,8 @@ def main():
     verify_worker()
     cmd = [sys.executable, "validation/rebuild-source.py", "validation/baseline.html", "index.html",
            "arena-atlas-source.zip", "validation/source.zip"]
-    test = Path("validation/test-defense-priorities.cjs")
-    if test.exists():
-        cmd += ["--add", f"scripts/test-defense-priorities.cjs={test}"]
+    for test in map(Path, ("validation/test-defense-priorities.cjs", "validation/test-scout-coverage.cjs")):
+        cmd += ["--add", f"scripts/{test.name}={test}"]
     subprocess.run(cmd, check=True)
     Path("validation/source.zip").replace("arena-atlas-source.zip")
     verify_rebuild()
