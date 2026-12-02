@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-edition="online">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#151518">
+  <meta name="description" content="A visual field guide to NIKKE Arena. Compare burst generation, explore PvP teams and build a defense from your account.">
+  <title>Arena Atlas · NIKKE PvP field guide</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./atlas-192.png">
+  <link rel="icon" href="./art/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/fonts/barlow-condensed-700.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="./style.css?v=94bb4e100e55">
+  <link rel="stylesheet" href="./lab.css?v=cbee735eec80">
+  <link rel="stylesheet" href="./defense.css?v=6b69f19566e1">
+  <link rel="stylesheet" href="./battle-desk.css?v=182b3ffa7dc4">
+  <link rel="stylesheet" href="./trial-ui.css?v=a04d4d298d30">
+  <link rel="stylesheet" href="./season-explorer.css?v=5c3d30ae0443">
+  <link rel="stylesheet" href="./team-planner.css?v=91bfbe70644f">
+  <script defer src="./data/arena.js?v=3cda86fcd6d8"></script>
+  <script defer src="./lab.js?v=0b97f8459f6e"></script>
+  <script defer src="./data/defense-meta.js?v=80fb7315dbd6"></script>
+  <script defer src="./account-import.js?v=bd5f1a562169"></script>
+  <script defer src="./data/account-lookups.js?v=eccc3ded86a0"></script>
+  <script defer src="./account-raw.js?v=ca05f0a00399"></script>
+  <script defer src="./account-online.js?v=dc51cca8de3a"></script>
+  <script defer src="./account-gauge.js?v=e022326a5fe5"></script>
+  <script defer src="./defense-engine.js?v=ba7cfea05ba7"></script>
+  <script defer src="./data/season-results.js?v=0e4b7dd0e725"></script>
+  <script defer src="./data/cube-recommendations.js?v=75a7dd621f3d"></script>
+  <script defer src="./cube-planner.js?v=60c18cc83235"></script>
+  <script defer src="./team-planner.js?v=2b24c0268dfb"></script>
+  <script defer src="./data/arena-tactics.js?v=9b2f381ebb72"></script>
+  <script defer src="./data/community-research.js?v=68ede856679c"></script>
+  <script defer src="./data/replay-guide.js?v=d0d334b5c4c3"></script>
+  <script defer src="./team-flex.js?v=586d6745e6b7"></script>
+  <script defer src="./data/attack-observations.js?v=8b3f0de024ea"></script>
+  <script defer src="./roster-prefs.js?v=44878a0d64a3"></script>
+  <script defer src="./attack-planner.js?v=2dba1c6d9285"></script>
+  <script defer src="./scout-desk.js?v=1d16ff66007f"></script>
+  <script defer src="./scout-planner.js?v=f930069bd18d"></script>
+  <script defer src="./portrait-reader.js?v=f56ca619a156"></script>
+  <script defer src="./cp-reader.js?v=9eb9fd6a6c97"></script>
+  <script defer src="./sim-handoff.js?v=7281fdde38ec"></script>
+  <script defer src="./trial-receipts.js?v=3596aaf08479"></script>
+  <script defer src="./trial-comparison.js?v=73f1dc3e23ed"></script>
+  <script defer src="./trial-published.js?v=6c823da18581"></script>
+  <script defer src="./trial-ui.js?v=6ebbdce83839"></script>
+  <script defer src="./battle-desk.js?v=9b3af95e3f4a"></script>
+  <script defer src="./install-app.js?v=18fcd6e01374"></script>
+  <script defer src="./season-explorer.js?v=e9826ae41bb6"></script>
+  <script defer src="./team-planner-ui.js?v=08b8da79d95b"></script>
+  <script defer src="./defense-ui.js?v=e469636289eb"></script>
+  <script defer src="./app.js?v=ee1d333a0ebd"></script>
+</head>
+<body>
+  <a href="#content" class="skip-link">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#guide" aria-label="Arena Atlas home"><img src="./art/mark.svg" width="36" height="36" alt=""><span>Arena <strong>Atlas</strong></span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#guide" data-page="guide">Field guide</a>
+        <a href="#rankings" data-page="rankings">Burst rankings</a>
+        <a href="#teams" data-page="teams">Team matchups</a>
+        <a href="#defense" data-page="defense">Defense builder</a>
+        <a href="#companion" data-page="companion">Battle Desk</a>
+      </nav>
+      <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/14O6vBe2a-iFwRAlUcSpaxNzFOOmZrqwBmJ3_ovrPM6o/edit" target="_blank" rel="noopener"><span class="icon" data-icon="sheet"></span><span class="wide-label">Google Sheet</span></a>
+    </div>
+  </header>
+  <main id="content" class="page" tabindex="-1"><noscript><p>This guide uses JavaScript to compare portraits, timings and team matchups. <a href="https://docs.google.com/spreadsheets/d/14O6vBe2a-iFwRAlUcSpaxNzFOOmZrqwBmJ3_ovrPM6o/edit">Open the Google Sheet</a>.</p></noscript></main>
+  <footer class="site-footer"><div class="container footer-inner"><a class="brand footer-brand" href="#guide"><img src="./art/mark.svg" width="25" height="25" alt="">Arena Atlas</a><span>Unofficial NIKKE PvP guide · S42 · 1 Dec 2026</span><div class="footer-tools"><a class="text-button latest-edition" href="https://naru-verse.github.io/arena-atlas/" target="_blank" rel="noopener">Check latest edition</a><a href="offline/Arena-Atlas.html?v=44b96f1d0ba0" download="Arena-Atlas.html" class="text-button offline-link">Download offline guide</a><button type="button" class="text-button" data-action="sources">Sources &amp; credits</button></div></div></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-inner"><button class="dialog-x icon-button" type="button" aria-label="Close detail" data-action="close"><span class="icon" data-icon="x"></span></button><div id="dialog-body"></div></div></dialog>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+</body>
+</html>
