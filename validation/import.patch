@@ -1,0 +1,151 @@
+--- a/README.md
++++ b/README.md
+@@ -11,7 +11,9 @@
+ 
+ The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. Select the server you play on. If the public profile service is unavailable, choose **Find roster in folder** and select the folder containing your NIKKE Lab, NIKKE Photos or Atlas JSON export. If the browser restricts access to Downloads, save the export in a subfolder such as `Downloads/Arena Atlas` and choose that folder. Review the filename, date and unit count, then choose **Import** beside your roster. Atlas reads the selected folder on this device. A file import replaces the current roster and disconnects its live profile.
+ 
+-To get a fresh export, open **Get a fresh roster from BlaBlaLink** in the importer and follow the NIKKE Lab capture instructions. The capture can supply owned units, general CP and regular equipment. Atlas leaves missing Arena CP and Arena cube slots unknown. [NIKKE Lab Account Service guide](https://nikkelab.com/account-service)
++To get a fresh export while the public lookup is unavailable, choose **Open NIKKE Lab online import**. Paste your own BlaBlaLink share link in NIKKE Lab, select **Live account level**, confirm permission and choose **Import roster**. Choose **Save to Library** to save the roster locally, then **Download backup**. Return to Atlas and choose **Find roster in folder** or **Import file**. Atlas recognizes NIKKE Lab backups named `modular-battle-sim-account-backup-…json`. A NIKKE Lab capture can supply owned units, general CP and regular equipment. Atlas leaves missing Arena CP and Arena cube slots unknown. [NIKKE Lab online import](https://nikkelab.com/library?import=account)
++
++The importer also includes instructions for NIKKE Lab’s local capture tool. [NIKKE Lab Account Service guide](https://nikkelab.com/account-service)
+ 
+ Expand **Positions, CP & cubes** on a team to see its P1–P5 order, opening Burst roles and equipment. **Review roster → Export roster JSON** saves a local copy for another device or for offline use.
+ 
+--- a/dist/defense-ui.js
++++ b/dist/defense-ui.js
+@@ -224,13 +224,20 @@
+     folderMessage = "";
+   }
+   function captureHelp(open = false) {
+-    return '<details class="df-help"' + (open ? ' open' : '') + '><summary>Get a fresh roster from BlaBlaLink</summary><div><ol>' +
++    const onlineImport = '<a class="sub-button" href="https://nikkelab.com/library?import=account" target="_blank" rel="noopener noreferrer">Open NIKKE Lab online import</a>';
++    return '<div class="df-import-recovery">' + onlineImport + '</div>' +
++      (offline() ? '<small>Online import requires an internet connection.</small>' : '') +
++      '<details class="df-help"' + (open ? ' open' : '') + '><summary>Get a fresh roster from BlaBlaLink</summary><div><ol>' +
++      '<li>In NIKKE Lab, paste your BlaBlaLink share link, select <b>Live account level</b>, confirm you have permission to import the roster, then select <b>Import roster</b>.</li>' +
++      '<li>Review the roster, select <b>Save to Library</b> to save it on this device, then select <b>Download backup</b>.</li>' +
++      '<li>Return to Atlas. Choose <b>Find roster in folder</b> and select the folder containing the backup, or choose <b>Import file</b> to open it directly.</li></ol>' +
++      '<p>The backup includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p>' +
++      '<details><summary>Use the local capture tool instead</summary><ol>' +
+       '<li>Open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
+       ' and start the local capture tool on your computer.</li>' +
+       '<li>Choose <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your ShiftyPad roster.</li>' +
+       '<li>In the capture tool, enter your share link, select <b>Live</b>, leave <b>Character codes</b> empty and choose <b>Capture roster</b>. Download the finished JSON.</li>' +
+-      '<li>Save the JSON in a roster folder, such as <b>Downloads/Arena Atlas</b>. Return here and choose <b>Find roster in folder</b>, or open the JSON directly with <b>Import file</b>.</li></ol>' +
+-      '<p>This capture includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p></div></details>';
++      '<li>Return to Atlas and choose <b>Find roster in folder</b> or <b>Import file</b> to open the downloaded JSON.</li></ol></details></div></details>';
+   }
+   function folderPanel() {
+     const matches = folderResult?.matches || [];
+@@ -287,7 +294,7 @@
+     let error = state.error ? '<p class="df-error" role="alert">' + html(state.error) + '</p>' : '';
+     if (error && state.tab === "profile") {
+       if (["provider-auth", "unavailable", "upstream"].includes(profileProblem)) {
+-        error += folderPanel() + captureHelp(profileProblem === "provider-auth");
++        error += captureHelp(true) + folderPanel();
+       }
+       error += '<div class="df-import-recovery"><button type="button" class="sub-button" data-df="tab" data-value="file">' +
+         icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste roster data</button>' +
+--- a/dist/lab.js
++++ b/dist/lab.js
+@@ -303,7 +303,7 @@
+ /* Arena Atlas release updates. Both editions use the same release manifest. */
+ (() => {
+   "use strict";
+-  const LOCAL_BUILD = 2026120202;
++  const LOCAL_BUILD = 2026120203;
+   const OFFICIAL_ROOT = "https://naru-verse.github.io/arena-atlas/";
+   const official = new URL(OFFICIAL_ROOT);
+   const copy = document.documentElement.dataset.edition === "offline" || location.protocol === "file:";
+--- a/dist/roster-folder.js
++++ b/dist/roster-folder.js
+@@ -6,9 +6,11 @@
+   const scanBudget = 96 * 1024 * 1024;
+   const maxCandidates = 120;
+   const rosterName = /^(?:arena[-_ ]atlas[-_ ]roster|nikke[-_ ]?(?:photos|lab|account|roster)|(?:nikke[-_ ])?shifty(?:s)?[-_ ]?pad)(?=[-_ .(])/i;
++  const labBackupName = /^modular-battle-sim-account-backup-\d{4}-\d{2}-\d{2}T/i;
+ 
+   function isRosterName(name) {
+-    return typeof name === 'string' && !/[\\/]/.test(name) && /\.json$/i.test(name) && rosterName.test(name);
++    return typeof name === 'string' && !/[\\/]/.test(name) && /\.json$/i.test(name) &&
++      (rosterName.test(name) || labBackupName.test(name));
+   }
+ 
+   function describe(snapshot) {
+--- a/tests/roster-folder.test.cjs
++++ b/tests/roster-folder.test.cjs
+@@ -51,6 +51,20 @@
+   assert.equal(result.limited, false);
+ });
+ 
++test('NIKKE Lab downloaded account backups are recognized by filename and sanitized contents', async () => {
++  const name = 'modular-battle-sim-account-backup-2025-01-02T03-04-05-000Z';
++  const direct = snapshot(name + '.json', lab, 5);
++  const browserCopy = snapshot(name + ' (1).json', lab, 6);
++  const wrongFormat = snapshot(name + ' (2).json', {units:[{name:'Noise'}]}, 7);
++  const otherBackup = {
++    name:'modular-battle-sim-team-backup-2025-01-02T03-04-05-000Z.json', size:50,
++    text:() => assert.fail('Read an unrelated team backup')
++  };
++  const {matches, unreadable} = await scanFiles([direct, browserCopy, wrongFormat, otherBackup]);
++  assert.deepEqual(matches.map(m => [m.file, m.format]), [[browserCopy, 'NIKKE Lab'], [direct, 'NIKKE Lab']]);
++  assert.equal(unreadable, 0);
++});
++
+ test('only explicit supported, populated snapshots qualify', async () => {
+   const rejected = [
+     {rows:[{id:'noise'}]}, ['Noise'], {nikkes:[{character:{name:'Noise'}}]},
+--- a/tests/test-roster-folder-ui.cjs
++++ b/tests/test-roster-folder-ui.cjs
+@@ -25,8 +25,9 @@
+   ],
+   importOptions:{captureScope:'OWNED_ROSTER'}
+ };
++const labBackup = 'modular-battle-sim-account-backup-2025-01-02T03-04-05-000Z.json';
+ const fixtures = [
+-  ['arena-atlas-roster.json', atlas], ['nikke-account-full-2026-12-01.json', lab],
++  ['arena-atlas-roster.json', atlas], [labBackup, lab],
+   ['bank.json', lab], ['arena-atlas-roster-old.json', {rows:lab.units}]
+ ];
+ const saved = {rows:[['blanc',10000,'arena']], linked:true};
+@@ -109,6 +110,28 @@
+   assert.equal(providerCalls, 1);
+   assert.deepEqual(await account(page), saved);
+   assert.equal(await page.locator('details[open] summary').filter({hasText:'Get a fresh roster'}).count(), 1);
++  const labImportURL = 'https://nikkelab.com/library?import=account';
++  const labLink = page.getByRole('link', {name:'Open NIKKE Lab online import', exact:true});
++  assert.equal(await labLink.getAttribute('href'), labImportURL);
++  assert.equal(await labLink.getAttribute('target'), '_blank');
++  for (const token of ['noopener', 'noreferrer']) {
++    assert.ok((await labLink.getAttribute('rel')).split(/\s+/).includes(token));
++  }
++  // Inspect the outgoing navigation locally. Running this test never contacts NIKKE Lab.
++  let destination;
++  await context.route('https://nikkelab.com/**', route => {
++    const request = route.request();
++    if (!request.isNavigationRequest()) return route.abort();
++    destination = {url:request.url(), method:request.method(), body:request.postData(), referer:request.headers().referer};
++    return route.fulfill({contentType:'text/html', body:'<!doctype html><title>Import fixture</title>'});
++  });
++  const opened = context.waitForEvent('page');
++  await labLink.click();
++  const labPage = await opened;
++  await labPage.waitForURL(labImportURL);
++  assert.deepEqual(destination, {url:labImportURL, method:'GET', body:null, referer:undefined});
++  assert.equal(await labPage.evaluate(() => window.opener), null);
++  await labPage.close();
+   const externalRequests = requests.length;
+ 
+   await page.evaluate(() => {window.showDirectoryPicker = async () => {throw new DOMException('Canceled', 'AbortError');};});
+@@ -136,9 +159,9 @@
+   await page.waitForFunction(() => document.activeElement?.dataset.df === 'use-snapshot');
+   assert.equal(await candidates.count(), 2);
+   assert.deepEqual(await account(page), saved);
+-  await page.getByRole('button', {name:'Import nikke-account-full-2026-12-01.json'}).focus();
++  await page.getByRole('button', {name:'Import ' + labBackup}).focus();
+   await page.keyboard.press('Enter');
+-  await page.getByText('Imported 3 recognized builds from nikke-account-full-2026-12-01.json.').waitFor();
++  await page.getByText('Imported 3 recognized builds from ' + labBackup + '.').waitFor();
+   assert.deepEqual(await account(page), {rows:[['jackal',null,null],['centi',null,null],['noise',null,null]], linked:false});
+   assert.equal(requests.length, externalRequests, 'Local recovery should make no external requests');
+ }
