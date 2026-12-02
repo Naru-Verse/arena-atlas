@@ -93,19 +93,25 @@
       if (!choose(getSlot(role,index).querySelector(".type-select"),value)) continue;
       getSlot(role,index).querySelector(".character-image")?.click();
       const dialog=await until(()=>visible(document,"#characterModal")[0],2500,"EX-S could not open the character list.");
-      const tabs=visible(dialog,".tab-button");
+      // EX-S renders the overlay first, then its tab bar and character cards.
+      const tabs=await until(()=>{
+        const bar=visible(dialog,".tab-button");
+        return bar.length && all(dialog,".modal-character img[alt]").length && bar;
+      },4000,"EX-S did not finish loading its character choices.");
       for (const tab of tabs) {
         check(); tab.click();
-        await pause(15);
+        await pause(65);
         const candidates=visible(dialog,".character-grid-modal.active .modal-character");
         const matches=candidates.filter(card=>key(card.querySelector("img[alt]")?.alt)===key(unit.name));
         if (matches.length>1) throw Error("EX-S lists more than one character matching "+unit.name+".");
         if (!matches.length) continue;
         matches[0].click();
         await until(()=>key(portrait(getSlot(role,index)))===key(unit.name),3000,"EX-S did not confirm "+unit.name+" in "+roleNames[role]+" P"+(index+1)+".");
+        await until(()=>!shown(dialog),2500,"EX-S did not close the character list after selection.");
         return;
       }
       closePicker();
+      await until(()=>!shown(dialog),2500,"EX-S did not close the character list.");
     }
     throw Error("EX-S does not offer "+unit.name+" in its current English character lists. No fights were counted.");
   }

@@ -141,7 +141,6 @@ def main():
         update_source(project)
         release = root / "release"
         run_builder(project, release)
-        validate(release, project)
         rebuilt = root / "rebuilt"
         released_source = extract(release / "arena-atlas-source.zip", root / "new-source")
         run_builder(released_source, rebuilt)

@@ -4,10 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
-let playwright;
-try { playwright = require('playwright'); }
-catch { playwright = require(path.join(process.env.USERPROFILE, '.cache', 'codex-runtimes',
-  'codex-primary-runtime', 'dependencies', 'node', 'node_modules', 'playwright')); }
+const playwright = require('playwright');
 
 async function buildControls(page, url, side) {
   await page.goto(url);
