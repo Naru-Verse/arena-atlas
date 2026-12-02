@@ -46,6 +46,8 @@ After **Find defenses**, the trial board pairs each proposed defense with the ri
 
 Run the selected matchup in [ArenaDoro](https://arenadoro.app/en) or [NIKKE Synergy Arena EX-S](https://nikke-synergy.com/arena-ex-s_en). Record wins and losses from the defending side. The suggested next test prioritizes missing matchups and then the widest uncertainty interval. Each engine has its own comparison. A complete Rookie option is compared by its weakest rival. A full Special grid checks all six legal lane assignments using conservative per-duel estimates. Missing enemy lanes stay open.
 
+On a recommended attack, choose **Run 10 fights in Arena EX-S** with the desktop helper installed. Keep both tabs open for the result to return to the attack card. To use the standalone HTML with this helper, enable **Allow access to file URLs** in the extension details.
+
 On desktop Chrome or Edge, the optional [Arena EX-S results helper](https://naru-verse.github.io/arena-atlas/arena-atlas-exs-helper.zip) can capture a fresh batch directly from the simulator. Extract the ZIP, open your browser’s extensions page, enable Developer mode and choose **Load unpacked**. Select the folder containing `manifest.json`. On the English Arena EX-S page, enter your defense in Set 1 and the rival attack in Set 2, using 90 seconds for both teams. Open the helper before starting the simulator’s **×10** batch. Bring its result file into the matching duel in Battle Desk. Atlas checks the positions, Favorite Items and previously imported batches. Confirm the settings you entered in the simulator, including any defaults used for unknown gear. Manual entry is also available on mobile.
 
 [ArenaDoro’s trial guide](https://arenadoro.app/article/fixed-inputs) documents ten fights per request, limited charge-speed presets and level-15 cube defaults. [Synergy’s simulator guide](https://nikke-synergy.com/guide_en) explains its build inputs. [Enikk](https://enikk.app/champion-arena) supplies recorded season battles. Differences in builds, opponent roles and unimplemented skills can change an individual result.
@@ -66,4 +68,10 @@ In Special Arena the grid shows each defense against each of the rival’s three
 
 Enter in-game defending wins and losses for the selected rival and build. The board shows each simulator’s sample size and the difference from the observed win rate. You can revise or clear the in-game totals. Trial records survive reloads in the same online tab when session storage is available. The standalone HTML keeps them in memory during the session.
 
-The EX-S receipt importer matches completed batches by both teams and their positions. When multiple builds match the same formation, select the build and check its settings before adding the result. Importing the same batch again adds no fights.
+The EX-S receipt importer matches completed batches by both teams and their positions. You can select the folder where you save Arena EX-S receipts and review the matching files for the current attack or defense. The scan runs locally. You can change or forget the folder in the importer. When multiple builds match the same formation, select the build and check its settings before adding the result. Importing the same batch again adds no fights.
+
+## Checking for a new edition
+
+Use **Check for updates** in the header to check the published Arena Atlas release. The standalone edition can save a verified copy to your device.
+
+For each public release, increment `LOCAL_BUILD` in `dist/lab.js` (use `YYYYMMDDNN`, where `NN` is the release number for that day). The Pages build generates `release.json` from that value and the SHA-256 digests of the two finished HTML files. Publish the generated manifest, both HTML files and `sw.js` together.
