@@ -488,6 +488,12 @@ html[data-edition="online"] .latest-edition,html[data-edition="offline"] .offlin
 .df-help ol {margin:0;padding-left:1.3rem}
 .df-help li+li {margin-top:5px}
 .df-import-recovery {display:flex;flex-wrap:wrap;gap:8px 15px;align-items:center;margin-top:8px}
+.df-roster-folder {margin:12px 0}
+.df-roster-folder small {display:block;margin:5px 0;color:var(--muted);font-size:.84rem}
+.df-roster-folder p {margin:8px 0}
+.df-roster-files {padding:0;margin:6px 0;list-style:none;max-height:23rem;overflow:auto}
+.df-roster-files li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.df-roster-files li>div {min-width:0;overflow-wrap:anywhere}
 .df-import-form>.df-region {display:inline-flex;align-items:center;justify-self:start;gap:8px;margin:2px 0;color:var(--muted);font-size:.8rem}
 .df-import-form .df-region select {padding:3px 7px;font-size:.81rem}
 .df-summary-note {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;border-left:2px solid var(--lilac);background:#302c39;margin:0 20px 14px;padding:8px 12px;border-radius:4px;font-size:.84rem}
@@ -2488,6 +2494,7 @@ dialog[data-atlas-update-dialog] { width:min(440px,calc(100vw - 28px)); }
 
 
 
+
 </head>
 <body>
   <a href="#content" class="skip-link">Skip to content</a>
@@ -3010,7 +3017,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
 /* Arena Atlas release updates. Both editions use the same release manifest. */
 (() => {
   "use strict";
-  const LOCAL_BUILD = 2026120201;
+  const LOCAL_BUILD = 2026120202;
   const OFFICIAL_ROOT = "https://naru-verse.github.io/arena-atlas/";
   const official = new URL(OFFICIAL_ROOT);
   const copy = document.documentElement.dataset.edition === "offline" || location.protocol === "file:";
@@ -3679,6 +3686,85 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
 })();
 
 </script><script>
+// Discover supported roster downloads in a folder the player selects.
+(() => {
+  'use strict';
+
+  const maxBytes = 12 * 1024 * 1024;
+  const scanBudget = 96 * 1024 * 1024;
+  const maxCandidates = 120;
+  const rosterName = /^(?:arena[-_ ]atlas[-_ ]roster|nikke[-_ ]?(?:photos|lab|account|roster)|(?:nikke[-_ ])?shifty(?:s)?[-_ ]?pad)(?=[-_ .(])/i;
+
+  function isRosterName(name) {
+    return typeof name === 'string' && !/[\\/]/.test(name) && /\.json$/i.test(name) && rosterName.test(name);
+  }
+
+  function describe(snapshot) {
+    if (!snapshot || snapshot.simulationReady === false) return null;
+    let rows, format;
+    if (snapshot.schema === 'arena-atlas.roster.v1') {
+      format = 'Arena Atlas';
+      rows = snapshot.units;
+    } else if (snapshot.format === 'nikke-photos-account' && Number(snapshot.version) === 1) {
+      format = 'NIKKE Photos';
+      rows = snapshot.characters;
+    } else {
+      const capture = snapshot.export?.schema === 'nikke.shiftypad.sanitized.v3' ? snapshot.export : snapshot;
+      if (capture.schema !== 'nikke.shiftypad.sanitized.v3' || capture.simulationReady === false) return null;
+      format = 'NIKKE Lab';
+      rows = capture.units;
+    }
+    return Array.isArray(rows) && rows.length > 0 && rows.length <= 2000 ? {format, count:rows.length} : null;
+  }
+
+  function newestFirst(a, b) {
+    return b.lastModified - a.lastModified || a.name.localeCompare(b.name);
+  }
+
+  async function scan(entries) {
+    const candidates = [], matches = [];
+    let unreadable = 0, bytes = 0, limited = false;
+    for await (const entry of entries) {
+      if (entry.kind && entry.kind !== 'file') continue;
+      if (entry.webkitRelativePath && entry.webkitRelativePath.split('/').length !== 2) continue;
+      if (!isRosterName(entry.name)) continue;
+      try {
+        const file = entry.kind === 'file' ? await entry.getFile() : entry;
+        if (file.size > 0 && file.size <= maxBytes) candidates.push(file);
+      } catch (error) {
+        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+        unreadable++;
+      }
+    }
+
+    candidates.sort(newestFirst);
+    for (const [index, file] of candidates.entries()) {
+      if (index >= maxCandidates || bytes + file.size > scanBudget) {
+        limited = true;
+        break;
+      }
+      bytes += file.size;
+      try {
+        const text = (await file.text()).replace(/^\uFEFF/, '');
+        const description = describe(JSON.parse(text));
+        if (description) matches.push({file, name:file.name, lastModified:file.lastModified, ...description});
+      } catch (error) {
+        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+        unreadable++;
+      }
+    }
+    return {matches, limited, unreadable};
+  }
+
+  async function pick() {
+    const directory = await window.showDirectoryPicker({mode:'read', startIn:'downloads'});
+    return scan(directory.values());
+  }
+
+  window.ArenaRosterFolder = Object.freeze({pick, scanFiles:scan});
+})();
+
+</script><script>
 /* Public game metadata. Refresh the generated tables with scripts/update-account-lookups.py. */
 (() => {
   'use strict';
@@ -4205,17 +4291,23 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
     if (body?.reason === "private" || ["1301002", "1303002"].includes(code) || /\bprivate\b|\b(1301002|1303002)\b/i.test(reason)) {
       return failure("private", "Your Nikke roster is private. On BlaBlaLink, make My Nikkes visible to everyone and try again, or import a roster file.");
     }
+    const retrySeconds = retryAfter && (/^\d+$/.test(retryAfter) ? Number(retryAfter) : (Date.parse(retryAfter) - Date.now()) / 1000);
+    const wait = Number.isFinite(retrySeconds) && retrySeconds > 0 ? " in " + Math.ceil(retrySeconds) + " seconds" : " later";
     if (status === 429 || ["212000", "212001"].includes(code) || /\b(212000|212001)\b|rate.?limit|too many requests/i.test(reason)) {
-      const seconds = Number(retryAfter);
-      const wait = Number.isFinite(seconds) && seconds > 0 ? " in " + Math.ceil(seconds) + " seconds" : " later";
       return failure("rate-limit", "The profile service is rate-limited. Try again" + wait + " or import a roster file.");
+    }
+    // All roster routes use the same provider-owned BlaBlaLink session.
+    if (code === "11002" || String(body?.ret ?? "") === "11002" ||
+        /\b11002\b|blabla login failed|inner token is invalid|(?:token|credentials?|login)(?: (?:is|are|has))? (?:expired|invalid|missing|not configured)/i.test(reason)) {
+      return failure("provider-auth", "NIKKE API could not sign in to BlaBlaLink to read public rosters. Import a roster file now, or retry when the service reconnects.");
     }
     if (status === 400 || status === 404) return failure("not-found", "The profile service could not find this shared roster. Check the share link and selected game server.");
     if (status === 401 || status === 403 || /permission denied|access denied|forbidden|unauthori[sz]ed/i.test(reason)) {
       return failure("lookup", "The profile service could not access this roster. Check sharing on BlaBlaLink or import a roster file.");
     }
-    if (status === 503 || /token|credentials?|not configured|login expired/i.test(reason)) {
-      return failure("unavailable", "The public profile service is unavailable. Try again later or import a roster file.");
+    if (status === 503) {
+      return failure(retrySeconds > 0 ? "unavailable" : "upstream",
+        "The public profile service is temporarily unavailable. Try again" + wait + " or import a roster file.");
     }
     if (status === 500 || status === 502 || status === 504) return failure("upstream", "The public profile service could not read this roster. Choose your game server if you used Auto, or import a roster file.");
     return failure("lookup", "The profile service returned an unexpected response. Try again later or import a roster file.");
@@ -4334,7 +4426,7 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
       try {
         return await readRegionalBuilds(profile, region, signal, units, onProgress);
       } catch (error) {
-        if (signal?.aborted || !["upstream", "unavailable", "rate-limit"].includes(error.code)) throw error;
+        if (signal?.aborted || !["upstream", "unavailable", "rate-limit", "provider-auth"].includes(error.code)) throw error;
       }
     }
     return imported(roster, units, false);
@@ -10874,7 +10966,9 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       <div class="bd-controls"><div class="bd-group"><span>Arena</span><div role="group" aria-label="Arena mode">${toggle('mode', 'mode', 'rookie', 'Rookie')}${toggle('mode', 'mode', 'special', 'Special')}</div></div><div class="bd-group"><span>Plan</span><div role="group" aria-label="Battle plan">${toggle('intent', 'intent', 'attack', icon('swords') + 'Attack')}${toggle('intent', 'intent', 'defense', icon('shield') + 'Defense')}</div></div></div>`;
     }
     function rosterCard() {
-      return `<div class="bd-roster"><div>${icon('user')} <span>My roster</span> <b>${ownCount ? num(ownCount) + ' Nikkes' : 'No roster loaded'}</b></div><div>${options.linked ? `<small>Linked${options.lastSync ? ' · ' + esc(new Date(options.lastSync).toLocaleString()) : ''}</small>${button('refresh', 'Refresh', busy ? 'disabled' : '', 'bd-link')}` : ''}${button('roster', ownCount ? 'Manage roster' : 'Import roster', '', 'bd-link')}</div></div>${ownCount ? '<div data-roster-preferences></div>' : ''}`;
+      const problem = options.linked && options.lastSyncProblem
+        ? '<p class="bd-message" role="status">' + esc(options.lastSyncProblem) + ' Using the last saved roster.</p>' : '';
+      return `<div class="bd-roster"><div>${icon('user')} <span>My roster</span> <b>${ownCount ? num(ownCount) + ' Nikkes' : 'No roster loaded'}</b></div><div>${options.linked ? `<small>Linked${options.lastSync ? ' · ' + esc(new Date(options.lastSync).toLocaleString()) : ''}</small>${button('refresh', 'Refresh', busy ? 'disabled' : '', 'bd-link')}` : ''}${button('roster', ownCount ? 'Manage roster' : 'Import roster', '', 'bd-link')}</div></div>${problem}${ownCount ? '<div data-roster-preferences></div>' : ''}`;
     }
     function tabs() {
       if (required() === 1) return '';
@@ -11572,6 +11666,10 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     function updateAccount(snapshot) {
       if (!valid() || !snapshot) return;
       options = { ...options, ...snapshot };
+      if (snapshot.lastSyncProblem) {
+        render();
+        return;
+      }
       rows = options.rows || [];
       ownCount = new Set(rows.map((r) => canonical(r.id))).size;
       attempts = [];
@@ -13639,6 +13737,9 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   let controller = null;
   let loadId = 0;
   let restored = false;
+  let profileProblem = "";
+  let folderResult = null;
+  let folderMessage = "";
   let linkedProfile = null, lastCheck = null, lastAttempt = 0, refreshJob = null, lastSyncProblem = "";
   let linkNextImport = false;
   function unlink() {
@@ -13703,6 +13804,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   function setAccount(result, demo = false, profile = null) {
     const rows = result?.rows?.filter(row => units.has(row.id)) || [];
     if (!rows.length) throw new Error("No recognized builds were found. Check the export or add a Nikke manually.");
+    resetRecovery();
     window.ArenaSeasonPlannerUI?.reset();
     window.ArenaRosterPrefs?.reset();
     unlink();
@@ -13797,17 +13899,48 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     return '<div class="df-tabs" role="group" aria-label="Roster input method">' +
       tabs.map(([id, symbol, label]) => '<button type="button" data-df="tab" data-value="' + id + '" aria-pressed="' + (state.tab === id) + '">' + icon(symbol) + html(label) + '</button>').join("") + '</div>';
   }
+  function resetRecovery() {
+    profileProblem = "";
+    folderResult = null;
+    folderMessage = "";
+  }
+  function captureHelp(open = false) {
+    return '<details class="df-help"' + (open ? ' open' : '') + '><summary>Get a fresh roster from BlaBlaLink</summary><div><ol>' +
+      '<li>Open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
+      ' and start the local capture tool on your computer.</li>' +
+      '<li>Choose <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your ShiftyPad roster.</li>' +
+      '<li>In the capture tool, enter your share link, select <b>Live</b>, leave <b>Character codes</b> empty and choose <b>Capture roster</b>. Download the finished JSON.</li>' +
+      '<li>Save the JSON in a roster folder, such as <b>Downloads/Arena Atlas</b>. Return here and choose <b>Find roster in folder</b>, or open the JSON directly with <b>Import file</b>.</li></ol>' +
+      '<p>This capture includes owned Nikkes and build details. Arena CP and Arena cube slots remain unknown.</p></div></details>';
+  }
+  function folderPanel() {
+    const matches = folderResult?.matches || [];
+    const list = matches.map((item, index) => {
+      const date = item.lastModified ? new Date(item.lastModified).toLocaleString() : "";
+      return '<li><div><b>' + html(item.name) + '</b><small>' +
+        html([item.format, item.count + (item.count === 1 ? ' unit' : ' units'), date].filter(Boolean).join(" · ")) +
+        '</small></div><button type="button" class="sub-button" data-df="use-snapshot" data-value="' + index +
+        '" aria-label="Import ' + html(item.name) + '">Import</button></li>';
+    }).join("");
+    const summary = folderResult ? (matches.length ? 'Select the roster you want to use.' :
+      'No supported roster exports found in this folder. Choose the folder containing the downloaded JSON.') +
+      (folderResult.limited ? ' The scan reached its limit. You can also choose a file directly.' : '') +
+      (folderResult.unreadable ? ' Some files could not be read.' : '') : '';
+    return '<div class="df-roster-folder"><div class="df-import-recovery"><button type="button" class="sub-button" data-df="find-roster">' +
+      icon("folder") + 'Find roster in folder</button>' +
+      '<input type="file" id="df-folder" webkitdirectory multiple hidden></div>' +
+      '<small>Choose a folder to find NIKKE Lab, NIKKE Photos or Atlas roster exports on this device.</small>' +
+      (folderMessage || summary ? '<p role="status">' + html(folderMessage || summary) + '</p>' : '') +
+      (list ? (state.rows.length ? '<small>Importing a snapshot replaces the current roster' +
+        (linkedProfile ? ' and disconnects its live profile' : '') + '.</small>' : '') +
+        '<ul class="df-roster-files">' + list + '</ul>' : '') + '</div>';
+  }
   function importHelp() {
     if (state.tab === "profile") {
       return '<details class="df-help"><summary>Where do I find my share link?</summary><div><p>Open ' +
         webLink("https://www.blablalink.com/shiftyspad/home", "ShiftyPad") + ', make <b>My Nikkes</b> visible to everyone and copy your profile’s share link.</p></div></details>';
     }
-    return '<details class="df-help"><summary>How do I get a full roster file?</summary><div><ol>' +
-      '<li>On a Mac or Windows PC with Chrome, open the ' + webLink("https://nikkelab.com/account-service", "NIKKE Lab Account Service guide") +
-      ' and start its local capture tool.</li>' +
-      '<li>Select <b>Open dedicated sign-in</b>. Sign in on BlaBlaLink and open your own ShiftyPad roster.</li>' +
-      '<li>In the capture tool, enter your profile link, select <b>Live</b> and leave <b>Character codes</b> empty. Choose <b>Capture roster</b> and download the JSON.</li>' +
-      '<li>Return here and select <b>Choose roster file</b>.</li></ol></div></details>';
+    return captureHelp();
   }
   function inputPanel() {
     if (offline() && state.tab === "profile") state.tab = "file";
@@ -13823,7 +13956,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         '<small>The lookup sends your public profile identifier to ' + webLink("https://github.com/leegunwoooo/nikke-api/blob/main/API.md", "NIKKE API") + '. Your builds are processed on this device.</small></form>';
     } else if (state.tab === "file") {
       content = '<div class="df-file-field"><label class="sub-button" for="df-file">' + icon("folder") + 'Choose roster file</label>' +
-        '<input id="df-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain"><small>NIKKE Lab, NIKKE Photos, Atlas JSON or a roster CSV. Read on this device.</small></div>';
+        '<input id="df-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain"><small>NIKKE Lab, NIKKE Photos, Atlas JSON or a roster CSV. Read on this device.</small></div>' + folderPanel();
     } else if (state.tab === "paste") {
       content = '<form class="df-import-form" data-df-form="paste"><label for="df-paste">Nikke names, roster JSON or CSV</label>' +
         '<textarea id="df-paste" rows="4" placeholder="Paste your export, or one owned Nikke name per line" required>' + html(state.paste) + '</textarea>' +
@@ -13834,8 +13967,12 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     const progress = state.busy ? '<div class="df-progress"><span role="status" id="df-progress-label">' + html(state.load || "Reading shared roster…") + '</span><button type="button" class="df-link" data-df="cancel">Cancel</button></div>' : "";
     let error = state.error ? '<p class="df-error" role="alert">' + html(state.error) + '</p>' : '';
     if (error && state.tab === "profile") {
+      if (["provider-auth", "unavailable", "upstream"].includes(profileProblem)) {
+        error += folderPanel() + captureHelp(profileProblem === "provider-auth");
+      }
       error += '<div class="df-import-recovery"><button type="button" class="sub-button" data-df="tab" data-value="file">' +
-        icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste Nikke names</button></div>';
+        icon("folder") + 'Use a roster file</button><button type="button" class="df-link" data-df="tab" data-value="paste">Paste roster data</button>' +
+        (state.rows.length && !state.demo ? '<button type="button" class="df-link" data-df="import-toggle">Keep current roster</button>' : '') + '</div>';
     }
     return '<div class="df-import-tools">' + rosterButtons() + content + progress + error +
       (state.tab === "file" || state.tab === "profile" ? importHelp() : "") + '</div>';
@@ -14109,6 +14246,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   }
   function cancelLookup() {
     loadId++;
+    resetRecovery();
     if (controller) controller.abort();
     controller = null;
     state.busy = false;
@@ -14116,6 +14254,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   }
   async function importProfile() {
     if (state.busy) return;
+    resetRecovery();
     if (!window.ArenaAccountOnline?.fromProfile) {
       state.error = "Live lookup is unavailable in this edition. Choose Import file to use your saved roster.";
       render();
@@ -14147,6 +14286,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     } catch (error) {
       if (token === loadId) {
         state.error = error.message || "The profile could not be read. Import a file or try again.";
+        profileProblem = error.code || "";
         chooseArea = error.code === "choose-area" || error.kind === "region-required";
       }
     } finally {
@@ -14162,6 +14302,52 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   function parseText(text) {
     if (!window.ArenaAccountImport?.parse) throw new Error("The importer could not load. Reload the guide and try again.");
     return window.ArenaAccountImport.parse(text, data().units);
+  }
+  async function findRoster(files) {
+    if (!files && typeof window.showDirectoryPicker !== "function") {
+      const input = root?.querySelector("#df-folder");
+      if (input && "webkitdirectory" in input) {
+        input.value = "";
+        input.click();
+      } else {
+        folderMessage = "This browser can open individual files. Choose Import file to select your export.";
+        render();
+      }
+      return;
+    }
+    const token = ++loadId;
+    try {
+      const pending = files ? window.ArenaRosterFolder.scanFiles(files) : window.ArenaRosterFolder.pick();
+      folderMessage = "Looking for roster exports in the selected folder.";
+      render();
+      const result = await pending;
+      if (token !== loadId) return;
+      folderResult = result;
+      folderMessage = "";
+    } catch (error) {
+      if (token !== loadId) return;
+      folderMessage = error.name === "AbortError" ? "" :
+        "The folder could not be opened. Choose Import file to open the roster JSON directly.";
+    }
+    render();
+    (root?.querySelector('[data-df="use-snapshot"]') || root?.querySelector('[data-df="find-roster"]'))?.focus({preventScroll:true});
+  }
+  async function useRosterSnapshot(value) {
+    const match = folderResult?.matches[Number(value)];
+    if (!match) return;
+    const token = ++loadId;
+    try {
+      const imported = parseText(await match.file.text());
+      if (token !== loadId) return;
+      setAccount(imported);
+      state.notice = "Imported " + state.rows.length + " recognized builds from " + match.name + ".";
+    } catch (error) {
+      if (token !== loadId) return;
+      folderMessage = error.message || "This roster could not be opened. Choose another export.";
+    }
+    render();
+    (root?.querySelector('[data-df="use-snapshot"][data-value="' + Number(value) + '"]') ||
+      root?.querySelector('[data-df="review"]'))?.focus({preventScroll:true});
   }
   function saveEdit(form) {
     const fields = new FormData(form);
@@ -14240,6 +14426,8 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     if (action !== "cancel") state.notice = "";
     if (action === "copy") return copyTeams();
     if (action === "export") return exportRoster();
+    if (action === "find-roster") return findRoster();
+    if (action === "use-snapshot") return useRosterSnapshot(value);
     if (action === "remove-threat") {
       state.threats = state.threats.filter(id => id !== value);
       state.threatsOpen = true;
@@ -14379,6 +14567,8 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         invalidate();
         render();
         [...root.querySelectorAll("[data-df-reserve]")].find(el => el.dataset.dfReserve === id)?.focus({preventScroll: true});
+      } else if (field.id === "df-folder" && field.files?.length) {
+        return findRoster(Array.from(field.files));
       } else if (field.id === "df-file" && field.files?.length) {
         const token = ++loadId;
         try {

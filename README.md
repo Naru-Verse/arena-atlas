@@ -9,7 +9,11 @@ A visual PvP field guide for GODDESS OF VICTORY: NIKKE.
 - [Team matchups](https://naru-verse.github.io/arena-atlas/#teams) show each family’s core, slot order, variations and counters.
 - For an offline copy, select **Download offline guide** on the site. Open the saved HTML in a browser. Use a roster file or enter your units when building teams offline.
 
-The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. If the detailed lookup fails, it can read the full public roster by game server. When several servers contain Nikkes, choose the server you play on. Expand **Positions, CP & cubes** on a team to see its P1–P5 order, opening Burst roles and equipment. **Review roster → Export roster JSON** saves a local copy for another device or for offline use.
+The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. Select the server you play on. If the public profile service is unavailable, choose **Find roster in folder** and select the folder containing your NIKKE Lab, NIKKE Photos or Atlas JSON export. If the browser restricts access to Downloads, save the export in a subfolder such as `Downloads/Arena Atlas` and choose that folder. Review the filename, date and unit count, then choose **Import** beside your roster. Atlas reads the selected folder on this device. A file import replaces the current roster and disconnects its live profile.
+
+To get a fresh export, open **Get a fresh roster from BlaBlaLink** in the importer and follow the NIKKE Lab capture instructions. The capture can supply owned units, general CP and regular equipment. Atlas leaves missing Arena CP and Arena cube slots unknown. [NIKKE Lab Account Service guide](https://nikkelab.com/account-service)
+
+Expand **Positions, CP & cubes** on a team to see its P1–P5 order, opening Burst roles and equipment. **Review roster → Export roster JSON** saves a local copy for another device or for offline use.
 
 ## Editing and publishing
 
