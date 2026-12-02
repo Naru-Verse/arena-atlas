@@ -1,8 +1,8 @@
 /* Generated from the public Arena Atlas release. Regenerate with scripts/build-offline.py. */
 "use strict";
 
-const RELEASE = "78493a2e8095bdd8823f";
-const ASSETS = {"atlas-192.png":["sha256-IqiMXYyd+q19t2UgI+aHXpJN9BOpwsog39VLgjNr28o=","22a88c5d8c9d"],"atlas-512.png":["sha256-fbo2DG3/VGlD6X1ki1rJNl2JpXdUDvQry1/CFmSVEb8=","7dba360c6dff"],"index.html":["sha256-TxZsNUwlLiMD9Yp32l0iuNsx1aFyH1R1KA2dYc6EBbQ=","4f166c354c25"],"manifest.webmanifest":["sha256-6mDG04pTi7SiFNfrX1cUypimQXiV5En6oC0Guz4/9TY=","ea60c6d38a53"],"offline/Arena-Atlas.html":["sha256-DjcLt/UzZIKa1A30ry9Fp34OKqhp1judMy+skiDiPqE=","0e370bb7f533"]};
+const RELEASE = "60f73e3a1f3e9542e29b";
+const ASSETS = {"atlas-192.png":["sha256-IqiMXYyd+q19t2UgI+aHXpJN9BOpwsog39VLgjNr28o=","22a88c5d8c9d"],"atlas-512.png":["sha256-fbo2DG3/VGlD6X1ki1rJNl2JpXdUDvQry1/CFmSVEb8=","7dba360c6dff"],"index.html":["sha256-9KeBHMDVjUHAUnPlI4eUTZs9iBGs4Nbvqgb3h5VvUGU=","f4a7811cc0d5"],"manifest.webmanifest":["sha256-6mDG04pTi7SiFNfrX1cUypimQXiV5En6oC0Guz4/9TY=","ea60c6d38a53"],"offline/Arena-Atlas.html":["sha256-ZUaOYmGjCgmmtX4FtkIdA1uMTslYd8KwODikITKOp8w=","65468e6261a3"]};
 const scope = new URL(self.registration.scope);
 const cachePrefix = "arena-atlas|" + scope.pathname + "|";
 const cacheName = cachePrefix + RELEASE;
@@ -77,6 +77,8 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  // Keep URLs carrying BlaBlaLink account identifiers outside shell and update handling.
+  if (url.searchParams.has("uid") || url.searchParams.has("openid")) return;
   const updateSHA = url.searchParams.get("atlas-update");
   if (request.mode === "navigate" && (url.pathname === scope.pathname || url.pathname === scope.pathname + "index.html") &&
       updateSHA && /^[a-f0-9]{64}$/.test(updateSHA)) {
