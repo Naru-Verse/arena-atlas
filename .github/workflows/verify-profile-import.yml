@@ -30,7 +30,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/atlas-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
           export NODE_PATH="$RUNNER_TEMP/atlas-browser/node_modules"
-          export CHROME_PATH="$(command -v google-chrome)"
+          "$RUNNER_TEMP/atlas-browser/node_modules/.bin/playwright" install chromium
+          export CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
           python3 validation/verify.py "$RUNNER_TEMP/atlas-work" "$RUNNER_TEMP/atlas-pages"
       - name: Save verified release files on the validation branch
         run: |

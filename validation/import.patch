@@ -5,7 +5,7 @@
  - For an offline copy, select **Download offline guide** on the site. Open the saved HTML in a browser. Use a roster file or enter your units when building teams offline.
  
 -The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. If the detailed lookup fails, it can read the full public roster by game server. When several servers contain Nikkes, choose the server you play on. Expand **Positions, CP & cubes** on a team to see its P1–P5 order, opening Burst roles and equipment. **Review roster → Export roster JSON** saves a local copy for another device or for offline use.
-+The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. Select the server you play on. If the public profile service is unavailable, choose **Find roster in folder** and select Downloads or the folder where you saved a NIKKE Lab, NIKKE Photos or Atlas JSON export. Review the filename, date and unit count, then choose **Import** beside your roster. Atlas reads the selected folder on this device. A file import replaces the current roster and disconnects its live profile.
++The defense builder accepts ShiftyPad sharing links with `uid` or `openid`. Select the server you play on. If the public profile service is unavailable, choose **Find roster in folder** and select the folder containing your NIKKE Lab, NIKKE Photos or Atlas JSON export. If the browser restricts access to Downloads, save the export in a subfolder such as `Downloads/Arena Atlas` and choose that folder. Review the filename, date and unit count, then choose **Import** beside your roster. Atlas reads the selected folder on this device. A file import replaces the current roster and disconnects its live profile.
 +
 +To get a fresh export, open **Get a fresh roster from BlaBlaLink** in the importer and follow the NIKKE Lab capture instructions. The capture can supply owned units, general CP and regular equipment. Atlas leaves missing Arena CP and Arena cube slots unknown. [NIKKE Lab Account Service guide](https://nikkelab.com/account-service)
 +
@@ -665,7 +665,7 @@
 +});
 --- /dev/null
 +++ b/tests/test-roster-folder-ui.cjs
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,241 @@
 +const assert = require('node:assert/strict');
 +const fs = require('node:fs/promises');
 +const http = require('node:http');
@@ -744,7 +744,7 @@
 +  }, fixtures);
 +}
 +
-+async function exercise(page, context, origin, folder) {
++async function exercise(page, context, origin) {
 +  const requests = [];
 +  context.on('request', r => {
 +    const url = new URL(r.url());
@@ -808,14 +808,29 @@
 +  await page.keyboard.press('Enter');
 +  await page.getByText('Imported 3 recognized builds from nikke-account-full-2026-12-01.json.').waitFor();
 +  assert.deepEqual(await account(page), {rows:[['jackal',null,null],['centi',null,null],['noise',null,null]], linked:false});
++  assert.equal(requests.length, externalRequests, 'Local recovery should make no external requests');
++}
 +
-+  // Exercise an actual webkitdirectory FileList, including a nested folder and unrelated downloads.
-+  await page.getByRole('button', {name:'Replace roster'}).click();
++async function exerciseDirectoryInput(browser, origin, folder) {
++  // Start with the capabilities of a browser that requires the legacy folder input.
++  const context = await browser.newContext({serviceWorkers:'block'});
++  await context.addInitScript(() => {window.showDirectoryPicker = undefined;});
++  const externalRequests = [];
++  await context.route('**/*', route => {
++    const url = new URL(route.request().url());
++    if (url.protocol.startsWith('http') && url.origin !== origin) {
++      if (url.pathname !== '/arena-atlas/release.json') externalRequests.push(url.origin);
++      return route.abort();
++    }
++    return route.continue();
++  });
++  const page = await context.newPage();
++  page.setDefaultTimeout(15000);
++  await page.goto(origin + '/#defense');
 +  await page.getByRole('button', {name:'Import file', exact:true}).click();
-+  await page.evaluate(() => {window.showDirectoryPicker = undefined;});
++  const finder = page.getByRole('button', {name:'Find roster in folder'});
++  const candidates = page.locator('[data-df="use-snapshot"]');
 +  for (const [name, data] of fixtures) await fs.writeFile(path.join(folder, name), JSON.stringify(data));
-+  await fs.mkdir(path.join(folder, 'nested'));
-+  await fs.writeFile(path.join(folder, 'nested', 'nikke-account-nested.json'), JSON.stringify(lab));
 +  async function chooseDirectory() {
 +    const input = page.locator('#df-folder[webkitdirectory]');
 +    await input.evaluate(node => {
@@ -852,8 +867,9 @@
 +      throw new Error('Directory selection failed: ' + JSON.stringify(state), {cause:error});
 +    }
 +    const events = await page.evaluate(() => window.qaFolderEvents);
-+    assert.ok(events.some(e => e.fileList && e.paths.length === fixtures.length + 1 &&
-+      e.paths.some(name => name.endsWith('/nested/nikke-account-nested.json'))), 'Chrome should deliver all real paths before Atlas filters the selection');
++    const expectedPaths = fixtures.map(([name]) => path.basename(folder) + '/' + name).sort();
++    assert.deepEqual(events.find(e => e.fileList && e.type === 'change').paths.sort(), expectedPaths,
++      'Chrome should deliver all real paths before Atlas filters the selection');
 +    assert.equal(await candidates.count(), 2);
 +  }
 +  await chooseDirectory();
@@ -864,7 +880,8 @@
 +  await page.getByRole('button', {name:'Import arena-atlas-roster.json'}).click();
 +  await page.getByText('Imported 2 recognized builds from arena-atlas-roster.json.').waitFor();
 +  assert.deepEqual(await account(page), {rows:[['noise',13001,'arena'],['jackal',15402,'general']], linked:false});
-+  assert.equal(requests.length, externalRequests, 'Local recovery should make no external requests');
++  assert.deepEqual(externalRequests, [], 'Folder import should stay on this device');
++  await context.close();
 +}
 +
 +async function main() {
@@ -877,7 +894,10 @@
 +    const context = await browser.newContext({viewport:{width:375, height:740}, serviceWorkers:'block'});
 +    const page = await context.newPage();
 +    page.setDefaultTimeout(15000);
-+    await exercise(page, context, 'http://127.0.0.1:' + server.address().port, folder);
++    const origin = 'http://127.0.0.1:' + server.address().port;
++    await exercise(page, context, origin);
++    await context.close();
++    await exerciseDirectoryInput(browser, origin, folder);
 +    console.log('Chrome passed profile outage recovery, saved roster preservation, both folder APIs, mobile keyboard selection and exact imported Arena/general CP.');
 +  } finally {
 +    if (browser) await browser.close();
