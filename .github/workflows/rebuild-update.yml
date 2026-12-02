@@ -24,6 +24,7 @@ jobs:
           src=$(find "$RUNNER_TEMP/arena-src" -path '*/scripts/build-offline.py' -print -quit)
           cd "$(dirname "$(dirname "$src")")"
           cp scripts/build-offline.py "$GITHUB_WORKSPACE/validation/reference/"
+          cp scripts/build_pwa.py "$GITHUB_WORKSPACE/validation/reference/"
           cp dist/index.html "$GITHUB_WORKSPACE/validation/reference/template.html"
           find . -type f -printf '%p\t%s\n' > "$GITHUB_WORKSPACE/validation/reference/files.tsv"
       - name: Rebuild and verify editable release
