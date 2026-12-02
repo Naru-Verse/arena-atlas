@@ -2,7 +2,7 @@
 <html lang="en" data-edition="online">
 <head>
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; media-src blob: mediastream:; img-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; connect-src 'self' https://nikke-api.pages.dev">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; media-src blob: mediastream:; img-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; connect-src 'self' https://nikke-api.pages.dev https://naru-verse.github.io/arena-atlas/release.json https://naru-verse.github.io/arena-atlas/index.html">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#151518">
@@ -2420,6 +2420,39 @@ html[data-edition='offline'] [data-install-atlas] {
 }
 
 </style>
+  <style>
+.atlas-header-actions { margin-left:auto; display:flex; align-items:center; gap:8px; }
+.atlas-header-actions .sheet-link { margin:0; }
+.atlas-update-trigger {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px;
+  white-space:nowrap; padding:5px 9px; border:1px solid var(--line); border-radius:5px;
+  font:600 .78rem var(--body); color:var(--paper); background:var(--panel);
+}
+.atlas-update-trigger::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--dim); }
+.atlas-update-trigger[data-atlas-update-state="available"] { color:var(--gold); border-color:var(--gold); }
+.atlas-update-trigger[data-atlas-update-state="available"]::before { background:var(--gold); }
+.atlas-update-trigger[data-atlas-update-state="current"]::before { background:var(--teal); }
+dialog[data-atlas-update-dialog] { width:min(440px,calc(100vw - 28px)); }
+.atlas-update-content h2 { margin:0; }
+.atlas-update-content p { line-height:1.55; }
+.atlas-update-version { color:var(--muted); font-size:.86rem; }
+.atlas-update-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.atlas-update-actions [hidden] { display:none !important; }
+@media(max-width:1000px) {
+  .atlas-header-actions { gap:5px; }
+  .atlas-header-actions .sheet-link .wide-label { display:none; }
+}
+@media(min-width:651px) and (max-width:1199px) {
+  .header-inner { height:auto; display:grid; grid-template-columns:1fr auto; gap:0 12px; }
+  .header-inner > .brand { min-height:46px; }
+  .header-inner .site-nav { grid-row:2; grid-column:1/-1; justify-content:space-between; margin:0; }
+  .header-inner .site-nav a { min-height:34px; }
+}
+@media(max-width:359px) {
+  .atlas-update-trigger { font-size:.7rem; gap:4px; padding-inline:5px; }
+}
+
+</style>
 
 
 
@@ -2972,6 +3005,214 @@ const images = [["image/webp","UklGRgATAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSF4FA
   }
 
   window.ArenaLab = { mount };
+})();
+
+/* Arena Atlas release updates. Both editions use the same release manifest. */
+(() => {
+  "use strict";
+  const LOCAL_BUILD = 2026120201;
+  const OFFICIAL_ROOT = "https://naru-verse.github.io/arena-atlas/";
+  const official = new URL(OFFICIAL_ROOT);
+  const copy = document.documentElement.dataset.edition === "offline" || location.protocol === "file:";
+  const path = copy ? "offline/Arena-Atlas.html" : "index.html";
+  const canonical = location.origin === official.origin &&
+    [official.pathname, official.pathname + "index.html"].includes(location.pathname);
+  const preview = !copy && !canonical;
+  const format = build => {
+    const digits = String(build);
+    return digits.slice(0,4) + "." + digits.slice(4,6) + "." + digits.slice(6,8) + "." + Number(digits.slice(8));
+  };
+  const publicFile = (name, release) => {
+    const url = new URL(name, official);
+    if (release) url.searchParams.set("atlas-build", String(release.build));
+    return url.href;
+  };
+  const header = document.querySelector(".header-inner");
+  if (!header || header.querySelector("[data-atlas-updates]")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "atlas-update-trigger";
+  button.dataset.atlasUpdates = "";
+  const actions = document.createElement("div");
+  actions.className = "atlas-header-actions";
+  const sheet = header.querySelector(".sheet-link");
+  if (sheet) {
+    if (!sheet.hasAttribute("aria-label")) sheet.setAttribute("aria-label",sheet.textContent.trim() || "Google Sheet");
+    actions.append(sheet);
+  }
+  actions.append(button);
+  header.append(actions);
+  const dialog = document.createElement("dialog");
+  dialog.dataset.atlasUpdateDialog = "";
+  dialog.setAttribute("aria-labelledby","atlas-update-title");
+  dialog.innerHTML = '<div class="dialog-inner atlas-update-content"><h2 id="atlas-update-title">Arena Atlas updates</h2>' +
+    '<p class="atlas-update-version"></p><p data-atlas-update-status role="status" aria-live="polite"></p>' +
+    '<div class="atlas-update-actions"><button type="button" class="button" data-atlas-apply hidden></button>' +
+    '<a class="button" data-atlas-download hidden>Save updated HTML</a>' +
+    '<a class="button" data-atlas-official hidden>Open published guide</a>' +
+    '<button type="button" class="sub-button" data-atlas-check>Check again</button>' +
+    '<button type="button" class="text-button" data-atlas-close>Close</button></div></div>';
+  document.body.append(dialog);
+  const field = attr => dialog.querySelector("[data-atlas-" + attr + "]");
+  dialog.querySelector(".atlas-update-version").textContent =
+    (copy ? "Offline file" : preview ? "Preview" : "Installed build") + " · " + format(LOCAL_BUILD);
+  const external = field("official");
+  external.target = "_blank";
+  external.rel = "noopener noreferrer";
+  external.href = official.href + location.hash;
+  let release = null, status = "unchecked", lastChecked = 0, job = false, fileURL = null;
+  function show(state, text) {
+    status = state;
+    button.dataset.atlasUpdateState = dialog.dataset.atlasUpdateState = state;
+    const tags = {unchecked:"Check for updates",checking:"Checking…",current:"Up to date",available:"Update available",ahead:"Preview build",
+      offline:"Offline",error:"Check updates",applying:"Updating…",downloaded:"File ready"};
+    button.textContent = tags[state];
+    button.setAttribute("aria-label","Arena Atlas updates · " + tags[state]);
+    field("update-status").textContent = text;
+    field("apply").hidden = state !== "available" || preview;
+    field("apply").textContent = copy ? "Download updated HTML" : "Update and reopen";
+    field("download").hidden = !fileURL;
+    external.hidden = !preview && !(copy && state === "downloaded");
+    field("check").disabled = state === "checking" || state === "applying";
+  }
+  function clearDownload() {
+    if (fileURL) URL.revokeObjectURL(fileURL);
+    fileURL = null;
+    field("download").removeAttribute("href");
+  }
+  function validate(raw) {
+    if (raw?.schema !== 1 || !Number.isSafeInteger(raw.build) || !/^20\d{8}$/.test(String(raw.build)) ||
+        !["index.html","offline/Arena-Atlas.html"].every(name => typeof raw.sha256?.[name] === "string" &&
+          /^[a-f0-9]{64}$/.test(raw.sha256[name]))) throw Error("The release information is incomplete.");
+    return raw;
+  }
+  async function request(url, timeout, read) {
+    const controller = new AbortController();
+    const clock = setTimeout(()=>controller.abort(), timeout);
+    try {
+      const response = await fetch(url,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",
+        redirect:"error",signal:controller.signal});
+      if (!response.ok) throw Error("The release server returned " + response.status + ".");
+      return await read(response);
+    } finally { clearTimeout(clock); }
+  }
+  let checkNumber = 0;
+  function manifest(fresh = false) {
+    const url = new URL(publicFile("release.json"));
+    if (fresh) url.searchParams.set("atlas-check",Date.now() + "-" + (++checkNumber));
+    return request(url.href,12000,async res=>validate(await res.json()));
+  }
+  function describe() {
+    if (release.build === LOCAL_BUILD)
+      show("current","This " + (copy ? "file" : "build") + " matches the published version " + format(release.build) + ".");
+    else if (release.build < LOCAL_BUILD)
+      show("ahead","This build is newer than the published version " + format(release.build) + ".");
+    else show("available","Version " + format(release.build) + " is available. " + (preview
+      ? "Open the published guide to use it." : copy
+        ? "Download and open the new HTML file. To keep the same file path, replace your previous copy when saving."
+        : "Updating reopens this page on the same route. Save any unsaved edits first."));
+  }
+  const offlineText = "The release server cannot be checked while offline. Your current guide is available.";
+  function fail(error) {
+    if (navigator.onLine === false) show("offline",offlineText);
+    else show("error",(error?.name === "AbortError" ? "The release request timed out." :
+      error instanceof TypeError ? "The release server could not be reached." : error?.message || "The release could not be checked.") +
+      " You can keep using this build and check again.");
+  }
+  async function check(fresh = false) {
+    if (job) return;
+    if (navigator.onLine === false) { show("offline",offlineText); return; }
+    job = true;
+    show("checking","Checking the published Arena Atlas version…");
+    try {
+      const next = await manifest(fresh);
+      if (release?.build !== next.build || release.sha256[path] !== next.sha256[path]) clearDownload();
+      release = next;
+      lastChecked = Date.now();
+      describe();
+    } catch (error) { release = null; fail(error); }
+    finally { job = false; }
+  }
+  async function digest(bytes) {
+    if (!window.crypto?.subtle) throw Error("This browser cannot verify the SHA-256 checksum. Open the published guide in a browser with secure download support.");
+    const bits = await window.crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(bits),byte=>byte.toString(16).padStart(2,"0")).join("");
+  }
+  async function stage(worker, hash) {
+    return new Promise((resolve,reject)=>{
+      const channel = new MessageChannel();
+      const finish = error => {
+        clearTimeout(timeout);
+        channel.port1.close();
+        if (error) reject(Error(error)); else resolve();
+      };
+      const timeout = setTimeout(()=>finish("The app cache did not confirm the update. Check again."),45000);
+      channel.port1.onmessage = event => finish(event.data?.ok ? "" : "The app cache could not verify the selected update.");
+      try { worker.postMessage({type:"ATLAS_STAGE_UPDATE",sha256:hash},[channel.port2]); }
+      catch { finish("The app cache is unavailable."); }
+    });
+  }
+  async function apply() {
+    if (job || !release || status !== "available" || preview) return;
+    job = true;
+    show("applying",copy ? "Verifying the new offline file…" : "Verifying the new site build…");
+    try {
+      release = await manifest(true);
+      if (release.build <= LOCAL_BUILD) { describe(); return; }
+      const expected = release.sha256[path];
+      if (copy || !navigator.serviceWorker?.controller) {
+        const bytes = await request(publicFile(path,release),45000,res=>res.arrayBuffer());
+        if (await digest(bytes) !== expected) throw Error("The file and the published checksum differ. The release may still be deploying.");
+        if (copy) {
+          clearDownload();
+          fileURL = URL.createObjectURL(new Blob([bytes],{type:"text/html;charset=utf-8"}));
+          const save = field("download");
+          save.href = fileURL;
+          save.download = "Arena-Atlas.html";
+          show("downloaded","Version " + format(release.build) + " passed verification. Open the downloaded HTML to use it. If the download did not start, use Save updated HTML.");
+          save.click();
+          return;
+        }
+      } else {
+        await stage(navigator.serviceWorker.controller,expected);
+      }
+      const address = new URL(location.href);
+      address.searchParams.set("atlas-update",expected);
+      address.searchParams.set("atlas-build",String(release.build));
+      location.replace(address.href);
+    } catch (error) { fail(error); }
+    finally { job = false; }
+  }
+  function open() {
+    external.href = official.href + location.hash;
+    if (!dialog.open) dialog.showModal();
+    check(true);
+  }
+  button.addEventListener("click",open);
+  field("check").addEventListener("click",()=>check(true));
+  field("apply").addEventListener("click",apply);
+  field("close").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>button.focus({preventScroll:true}));
+  const landed = new URL(location.href);
+  const attempted = landed.searchParams.get("atlas-build");
+  if (canonical && landed.searchParams.has("atlas-update")) {
+    landed.searchParams.delete("atlas-build"); landed.searchParams.delete("atlas-update");
+    history.replaceState(history.state,"",landed.href);
+  }
+  show("unchecked","The latest published version has not yet been checked.");
+  if (canonical && attempted && Number(attempted) > LOCAL_BUILD) {
+    show("error","An older cached page reopened. Check again when the release has finished deploying.");
+    dialog.showModal();
+  } else if (!copy) check();
+  else if (navigator.onLine === false) show("offline",offlineText);
+  window.addEventListener("online",()=>{
+    if (!copy) check();
+    else show("unchecked","You can check the latest published version.");
+  });
+  window.addEventListener("offline",()=>{ if (!job) show("offline",offlineText); });
+  document.addEventListener("visibilitychange",()=>{
+    if (!copy && !document.hidden && Date.now()-lastChecked > 900000 && !job && status !== "downloaded") check();
+  });
 })();
 
 </script><script>
@@ -6096,6 +6337,164 @@ window.ARENA_SEASON_RESULTS = {"season":42,"asOf":"2026-12-01","regions":["GLOBA
   root.ARENA_COMMUNITY_RESEARCH = {
     reviewed: '2026-12-02',
     scope: 'Public guides, player reports and tool documentation in English, Japanese, Korean, Traditional Chinese and Simplified Chinese. Discord research covered official English and Japanese invites, the community server linked by Prydwen and a Taiwanese fan-server directory. Channel messages were unavailable in the public view.',
+    studies: [
+  {
+    "group": "Special Arena defenses",
+    "author": "Umiro",
+    "language": "JP / CN",
+    "date": "20 Nov 2026",
+    "title": "Ten sets of three defenses",
+    "detail": "Version 1.3 presents 30 squads as ten sets. Compare all three teams in a set against your available units before borrowing a single squad. Umiro also describes drawing on personal builds, popular Champion teams and reader submissions.",
+    "url": "https://www.bilibili.com/video/BV1CjsB6GEAy/",
+    "creator": "https://x.com/umirooooo",
+    "companion": [
+      "How Umiro chose the templates",
+      "https://x.com/umirooooo/status/2105933313898889299"
+    ]
+  },
+  {
+    "group": "Special Arena defenses",
+    "author": "Arena Wakaran",
+    "language": "JP",
+    "date": "23 Nov 2026",
+    "title": "Three generations of Special Arena teams",
+    "detail": "The video presents ten sets from the fourth anniversary alongside ten from August and ten from June. Start with the anniversary chapter for newer units. Compare the older sets separately when studying how a formation changed.",
+    "url": "https://www.youtube.com/watch?v=CQDotJbgRU8&t=84s",
+    "creator": "https://www.youtube.com/@nikke_arena"
+  },
+  {
+    "group": "Special Arena defenses",
+    "author": "Winki11",
+    "language": "CN",
+    "date": "8 Nov 2026",
+    "title": "Scarlet: Goddeath formations after the Arena update",
+    "detail": "A four-minute team chart from the first regular season, in the creator’s global-server series. Use the chart to identify partners for Scarlet: Goddeath and check the order against a dated battle record.",
+    "url": "https://www.bilibili.com/video/BV1S6WE6cEvi/"
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Nulx00",
+    "language": "JP",
+    "date": "27 Sep 2026",
+    "title": "When CP obscures a Privaty stun test",
+    "detail": "The player compared teams of similar opening speed but reported a CP penalty in the third round. The quoted power gap covers the full set. To repeat the test, record the two squads’ Arena CP and watch whether the original Privaty lands her stun before the opposing Burst.",
+    "url": "https://x.com/nulx00/status/2104166072903749946",
+    "creator": "https://x.com/nulx00",
+    "match": [
+      [
+        "privaty"
+      ]
+    ],
+    "hint": "Testing Privaty’s stun? Record both squads’ Arena CP and check which effect lands first. Nulx00’s September test illustrates why a loss with a CP deficit leaves the timing question open."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Arena Wakaran",
+    "language": "JP",
+    "date": "20 Oct 2026",
+    "title": "Trina’s first shot from P1",
+    "detail": "At 16:00 the creator explains a Trina example with 0% charge speed. The first shot takes 38 frames from P1 in that setup. Check position and charge-speed gear when comparing a replay to a gauge projection.",
+    "url": "https://www.youtube.com/watch?v=HspZzQqdkDY&t=960s",
+    "creator": "https://www.youtube.com/@nikke_arena",
+    "first": "trina",
+    "hint": "Trina occupies P1 here. Compare your charge speed and first shot with the creator’s 0% charge-speed example at 16:00."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Umiro and Pengpeng",
+    "language": "JP / KR",
+    "date": "30 Nov 2026",
+    "title": "Noah’s charge speed alongside Marian: Queen",
+    "detail": "Umiro proposes testing Marian’s position and about 25% charge speed on Noah in Champion. The original Korean post counts the cube in that figure. Record both positions, actual charge speed and the first Burst before changing the build.",
+    "url": "https://x.com/umirooooo/status/2127526140894183576",
+    "companion": [
+      "Original Korean setup",
+      "https://x.com/nikke_pengpeng/status/2127433923844346356"
+    ],
+    "match": [
+      [
+        "noah",
+        "marian-queen"
+      ]
+    ],
+    "hint": "For Noah with Marian: Queen, compare Marian’s slot and Noah’s total charge speed, including her cube, with Umiro’s Champion timing hypothesis."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "NIKKE Essentials",
+    "language": "KR",
+    "date": "8 Sep 2026",
+    "title": "Who can receive Biscuit’s protection?",
+    "detail": "The Korean guide builds a frontline around Biscuit’s Skill 2, which protects a Defender who falls below the HP threshold. Inspect the intended ally’s class when substituting a frontline unit.",
+    "url": "https://nikke.beomtachi.com/tier-lists/pvp-arena/",
+    "match": [
+      [
+        "biscuit"
+      ]
+    ],
+    "hint": "Identify the Defender intended to receive Biscuit’s Skill 2. A frontline Attacker or Supporter changes this protection plan."
+  },
+  {
+    "group": "Timing and replay checks",
+    "author": "Bahamut community",
+    "language": "ZH-TW",
+    "date": "Historical guide",
+    "title": "How incoming attacks can accelerate a Jackal opener",
+    "detail": "The guide works through a Scarlet and Jackal opening where enemy attacks change the time to Full Burst. Use the example to check incoming hits in a replay. Its positioning advice predates the October 2026 targeting update.",
+    "url": "https://forum.gamer.com.tw/C.php?bsn=36390&page=1&snA=11696",
+    "match": [
+      [
+        "scarlet",
+        "jackal"
+      ]
+    ],
+    "hint": "When original Scarlet and Jackal burst earlier than projected, compare the number of incoming hits in the replay."
+  },
+  {
+    "group": "Champion observations",
+    "author": "KookminTree / GameMeca",
+    "language": "KR",
+    "date": "26 Nov 2026",
+    "title": "Sin: Swift Bunny and Guilty: Mighty Bunny in Champion",
+    "detail": "In one regular-season-two group, the outlet counted 320 squads across 64 players. Two players fielded Sin: Swift Bunny and three fielded Guilty: Mighty Bunny. A quarterfinalist kept all five formations and exchanged squads 1 and 5.",
+    "url": "https://trees.gamemeca.com/view.php?gid=1784232",
+    "match": [
+      [
+        "sin-swift-bunny"
+      ],
+      [
+        "guilty-mighty-bunny"
+      ]
+    ],
+    "hint": "In one 64-player Champion group, two players fielded Sin: Swift Bunny and three fielded Guilty: Mighty Bunny. The counts measure adoption in that group."
+  },
+  {
+    "group": "Champion observations",
+    "author": "Climber",
+    "language": "JP",
+    "date": "22 Nov 2026",
+    "title": "Two Scarlet: Goddeath samples with different sizes",
+    "detail": "In the first regular Champion season from the round of 64 to the final, Climber reports 56.3% over 16 appearances for Noise, Scarlet: Goddeath, Rumani, Blanc and Jackal. The Rapunzel, Nayuta, Scarlet: Goddeath, Helm and Snow White: Heavy Arms formation won all five appearances. The author leaves the slot order open and gives no separate figures for attack and defense.",
+    "url": "https://note.com/climber_nikke/n/n43ad0471673b",
+    "match": [
+      [
+        "noise",
+        "scarlet-goddeath",
+        "rumani",
+        "blanc",
+        "jackal"
+      ],
+      [
+        "rapunzel",
+        "nayuta",
+        "scarlet-goddeath",
+        "helm",
+        "snow-white-heavy-arms"
+      ]
+    ],
+    "hint": "Climber recorded these five identities as a set. Read the sample size alongside the result. The published figures do not resolve the defending side, slot order or Favorite Item phase."
+  }
+],
     discord: [
       {name: 'Official NIKKE Discord · English', url: 'https://discord.gg/nikke-en'},
       {name: 'Official NIKKE Discord · Japanese', url: 'https://discord.gg/nikke-jp'},
@@ -8694,7 +9093,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const phase = observedPhase || (unit.favorite ? 3 : acceptedNumber(row.favoritePhase,1,3));
       const cp = mode === 'champion' ? null : acceptedNumber(row.cp,1,999999999);
       return {
-        position:i+1, id:unit.id, name:unit.name,
+        position:i+1, id:unit.id, name:unit.name, stage:unit.stage,
         cp, cpKind:cp === null ? null : take(row.cpSource, ['arena','general','recorded','study']) || 'unspecified',
         level:mode === 'champion' ? 400 : acceptedNumber(row.level,1,9999), skillLevels:skills?.some(n=>n!==null) ? skills : null,
         core:acceptedNumber(row.core,0,11), maxAmmo:acceptedNumber(row.maxAmmo,1,99999),
@@ -9006,7 +9405,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const saved=JSON.parse(raw);
       if(![1,2].includes(saved.version)||!Array.isArray(saved.entries)||saved.entries.length>maxBatches)throw Error();
       for(const row of Array.isArray(saved.notes)?saved.notes:[]){
-        if(Array.isArray(row)&&keyPattern.test(row[0])&&Array.isArray(row[1]))buildNotes.set(row[0],row[1].filter(n=>typeof n==="string").slice(0,20));
+        if(Array.isArray(row)&&keyPattern.test(row[0])&&Array.isArray(row[1]))buildNotes.set(row[0],row[1].filter(n=>typeof n==="string").slice(0,100));
       }
       if(saved.version===2){
         if(!Array.isArray(saved.batches)||saved.batches.length>1000)throw Error();
@@ -9254,7 +9653,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       if(commit&&added){
         for(const [uuid,b] of newBatches)seenBatches.set(uuid,b);
         const notes=Array.isArray(warnings)?warnings.filter(w=>typeof w==="string").map(w=>w.slice(0,220)):[];
-        if(notes.length)buildNotes.set(key,[...new Set([...(buildNotes.get(key)||[]),...notes])].slice(0,20));
+        if(notes.length)buildNotes.set(key,[...new Set([...(buildNotes.get(key)||[]),...notes])].slice(0,100));
         sessionResults.set(key,{...interval(wins,losses),configId,receiptIds:activeIds});persist();
       }
       return {ok:true,method:"receipt",configId,added,duplicates,wins,losses,games:wins+losses,batchCount:activeIds.size};
@@ -9422,6 +9821,170 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
 })();
 
 </script><script>
+// Find Atlas helper downloads in a folder the player selects on this device.
+(() => {
+  'use strict';
+  const maxEntries = 4000, maxCandidates = 120, maxSize = 256 * 1024;
+  const receiptName = /^arena-atlas-exs-.+\.json$/i;
+  let directory = null, remembered = false, loading, busy = false, channel;
+
+  function storeHandle(action, value) {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('arena-atlas-receipt-folder', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('folders');
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(Error('Folder storage is busy.'));
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('folders', action === 'read' ? 'readonly' : 'readwrite');
+        tx.oncomplete = () => { db.close(); resolve(op.result); };
+        tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
+        const folders = tx.objectStore('folders');
+        let op;
+        try {
+          if (action === 'read') op = folders.get('downloads');
+          else if (action === 'write') op = folders.put(value, 'downloads');
+          else op = folders.delete('downloads');
+        } catch (error) { tx.abort(); db.close(); reject(error); }
+      };
+    });
+  }
+
+  function sync() {
+    document.querySelectorAll('[data-folder-widget]').forEach(widget => {
+      const find = widget.querySelector('[data-find-receipts]');
+      find.disabled = busy || !!loading;
+      const saved = !!directory;
+      widget.querySelector('[data-receipt-connection]').textContent = saved
+        ? (remembered ? 'Remembered folder: ' : 'Folder for this page: ') + directory.name
+        : '';
+      for (const button of widget.querySelectorAll('[data-change-receipt-folder],[data-forget-receipt-folder]')) {
+        button.hidden = !saved;
+        button.disabled = busy;
+      }
+    });
+  }
+
+  async function restore() {
+    try {
+      if (typeof window.BroadcastChannel === 'function') {
+        channel = new BroadcastChannel('arena-atlas-receipt-folder');
+        channel.onmessage = ({data}) => {
+          if (data !== null && (data?.kind !== 'directory' || typeof data.values !== 'function')) return;
+          directory = data; remembered = !!data; sync();
+        };
+      }
+      const saved = await storeHandle('read');
+      if (saved?.kind === 'directory' && typeof saved.values === 'function') {
+        directory = saved; remembered = true;
+      }
+    } catch { /* The other picker and individual files also work with storage disabled. */ }
+    finally { loading = null; sync(); }
+  }
+
+  function notifyTabs(handle) {
+    try { channel?.postMessage(handle); } catch { /* The saved setting also restores on navigation. */ }
+  }
+
+  function mount(target, classify, review) {
+    if (!target?.ownerDocument) return;
+    target.innerHTML = '<div data-folder-widget><button type="button" class="bd-button" data-find-receipts>Find results</button> ' +
+      '<button type="button" class="bd-button" data-change-receipt-folder hidden>Change folder</button> ' +
+      '<button type="button" class="bd-button" data-forget-receipt-folder hidden>Forget folder</button>' +
+      '<span data-receipt-connection></span><p class="trt-note">Choose Downloads or the folder where you save helper receipts. Atlas checks arena-atlas-exs-*.json files directly inside that folder on this device.</p>' +
+      '<input type="file" multiple hidden data-receipt-folder-fallback><button type="button" class="bd-button" data-receipt-use-fallback hidden>Select a folder manually</button>' +
+      '<p role="status" data-folder-message></p></div>';
+    const widget = target.firstElementChild, el = attr => widget.querySelector('[' + attr + ']');
+    const fallback = el('data-receipt-folder-fallback');
+    const canChooseDirectory = 'webkitdirectory' in fallback;
+    if (canChooseDirectory) fallback.webkitdirectory = true;
+    else fallback.accept = '.json,application/json';
+    const fallbackButton = el('data-receipt-use-fallback');
+    if (!canChooseDirectory) fallbackButton.textContent = 'Select files manually';
+    const tell = message => { el('data-folder-message').textContent = message; };
+    if (loading === undefined) loading = restore();
+    sync();
+
+    async function scan(entries, handle) {
+      let visited = 0, candidates = 0, saved = 0, limit = false, unreadable = 0;
+      const matches = [];
+      const current = () => widget.isConnected && (!handle || directory === handle);
+      tell('Checking for matching receipts…');
+      for await (const entry of entries) {
+        if (!current()) return;
+        if (++visited > maxEntries) { limit = true; break; }
+        if (handle ? entry.kind !== 'file' : entry.webkitRelativePath?.split('/').length > 2) continue;
+        if (!receiptName.test(entry.name)) continue;
+        if (++candidates > maxCandidates) { limit = true; break; }
+        try {
+          const file = handle ? await entry.getFile() : entry;
+          if (file.size < 1 || file.size > maxSize) continue;
+          const outcome = classify(await file.text());
+          if (outcome === 'saved') saved++;
+          else if (outcome === 'matched') matches.push(file);
+        } catch (error) {
+          if (error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+          unreadable++;
+        }
+      }
+      if (!current()) return;
+      const note = (matches.length ? matches.length + ' matching receipt' + (matches.length === 1 ? '' : 's') + ' found.' : 'No new matching receipts found.') +
+        (saved ? ' Already recorded: ' + saved + '.' : '') +
+        (unreadable ? ' Unreadable files: ' + unreadable + '.' : '') +
+        (limit ? ' Scan limit reached. Choose a smaller receipt folder to check the rest.' : '');
+      tell(note);
+      if (matches.length) review(matches.sort((a,b) => b.lastModified - a.lastModified), note);
+    }
+
+    async function run(action) {
+      if (busy) return;
+      busy = true; sync();
+      try { await action(); }
+      catch (error) {
+        if (error.name === 'AbortError') tell('Folder selection canceled.');
+        else {
+          fallbackButton.hidden = false;
+          tell('Atlas could not read this folder. Choose a folder you can access, or select individual receipt files.');
+        }
+      } finally { busy = false; sync(); }
+    }
+
+    function find(change) {
+      if ((!directory || change) && typeof window.showDirectoryPicker !== 'function') {
+        fallback.value = ''; fallback.click(); return;
+      }
+      void run(async () => {
+        let handle = directory;
+        if (!handle || change) {
+          handle = await window.showDirectoryPicker({id:'atlas-receipts',mode:'read',startIn:'downloads'});
+          if (!widget.isConnected) return;
+          directory = handle; remembered = false;
+          try { await storeHandle('write', handle); remembered = true; notifyTabs(handle); }
+          catch { /* Permission and read access may be available only for this page. */ }
+        } else if (await handle.queryPermission({mode:'read'}) !== 'granted' &&
+                   await handle.requestPermission({mode:'read'}) !== 'granted') {
+          fallbackButton.hidden = false;
+          tell('Access to the remembered folder was denied. Change the folder, forget it, or select individual files.');
+          return;
+        }
+        if (widget.isConnected) await scan(handle.values(), handle);
+      });
+    }
+    el('data-find-receipts').onclick = () => find(false);
+    el('data-change-receipt-folder').onclick = () => find(true);
+    el('data-forget-receipt-folder').onclick = () => void run(async () => {
+      if (remembered) { await storeHandle('delete'); notifyTabs(null); }
+      directory = null; remembered = false; fallbackButton.hidden = true;
+      tell('Folder connection forgotten.');
+    });
+    fallbackButton.onclick = () => { fallback.value = ''; fallback.click(); };
+    fallback.onchange = () => {
+      if (fallback.files?.length) void run(() => scan(fallback.files));
+    };
+  }
+  window.ArenaReceiptFolder = Object.freeze({mount});
+})();
+
 // Match completed EX-S receipts to the ordered teams on the current board.
 (() => {
   "use strict";
@@ -9439,7 +10002,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
 
   function create(board, refresh, attack = false, onSource) {
     let panel, files = [], index = 0, pending, selected, status = "", generation = 0;
-    let confirmed = 0, skipped = 0, duplicates = 0;
+    let confirmed = 0, skipped = 0, duplicates = 0, scanNote = "", scope = board;
     const fileLimit = 256 * 1024;
     const display = duel => {
       if (attack) {
@@ -9471,7 +10034,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         if (file.size > fileLimit) throw Error("Choose a receipt under 256 KiB.");
         const raw = await file.text();
         if (generation !== request) return;
-        pending = match(board, raw);
+        pending = match(scope, raw);
       } catch (error) {
         if (generation !== request) return;
         pending = {ok:false, error:error.message || "This file could not be read."};
@@ -9479,6 +10042,29 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       selected = pending.ok && pending.candidates.length === 1 ? pending.candidates[0] : null;
       status = "File " + (index + 1) + " of " + files.length + " · " + file.name;
       draw();
+    }
+
+    function begin(chosen, target = board, note = "") {
+      if (!chosen.length) return;
+      scope = target; scanNote = note; files = chosen;
+      index = confirmed = skipped = duplicates = 0;
+      void readNext();
+    }
+
+    function findFor(node, duel) {
+      const target = duel ? {duels:[duel]} : board;
+      window.ArenaReceiptFolder?.mount(node, raw => {
+        const found = match(target, raw);
+        if (!found.ok) return "";
+        const saved = found.candidates.every(candidate => {
+          const preview = board.previewReceipt(candidate.id, found.receipt);
+          return preview.ok && !preview.added;
+        });
+        return saved ? "saved" : "matched";
+      }, (chosen, note) => {
+        begin(chosen, target, note);
+        panel?.querySelector("[data-receipt-heading]")?.focus();
+      });
     }
 
     function advance() { index++; void readNext(); }
@@ -9497,11 +10083,11 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         ' attacking wins. ' + preview.added + ' new batches · ' + preview.duplicates + ' already saved.</p>' : "";
       const confirm = preview?.ok && preview.added ? '<label class="trt-confirm"><input type="checkbox" data-receipt-confirm> I checked both teams’ gear, cubes and settings against this matchup.</label><button type="button" class="bd-primary" data-receipt-add disabled>Add verified batches</button>' : "";
       const error = pending && !pending.ok ? pending.error : preview && !preview.ok ? preview.error : "";
-      panel.innerHTML = '<section class="trt-receipt"><h3>Match EX-S result files</h3>' +
-        (!files.length ? '<label>Select receipts for these ' + (attack ? 'attacks' : 'defenses') +
+      panel.innerHTML = '<section class="trt-receipt"><h3 tabindex="-1" data-receipt-heading>Match EX-S result files</h3>' +
+        (!files.length ? '<div data-board-folder></div><label>Select receipts for these ' + (attack ? 'attacks' : 'defenses') +
         '<input type="file" accept=".json,application/json" multiple data-match-files></label>' +
         '<p>Record completed 90-second batches in English Arena EX-S with the <a href="https://naru-verse.github.io/arena-atlas/arena-atlas-exs-helper.zip">Atlas desktop helper</a>. Set 1 defends and Set 2 attacks.</p>' : "") +
-        '<p role="status">' + escape(status) + '</p>' + choices + review + stats +
+        '<p role="status">' + escape((files.length && scanNote ? scanNote + ' ' : '') + status) + '</p>' + choices + review + stats +
         (error ? '<p role="alert">' + escape(error) + '</p>' : "") + confirm +
         (pending ? '<button type="button" class="bd-button" data-match-next>' +
           (preview?.ok && !preview.added ? "Continue" : "Skip file") + '</button>' : "") +
@@ -9510,11 +10096,9 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const bind = (key, event, fn) => el(key)?.addEventListener(event, fn);
       bind("data-match-files", "change", event => {
         const chosen = Array.from(event.target.files);
-        if (!chosen.length) return;
-        files = chosen;
-        index = confirmed = skipped = duplicates = 0;
-        void readNext();
+        begin(chosen);
       });
+      findFor(el("data-board-folder"));
       bind("data-receipt-choice", "change", event => {
         selected = event.target.value === "" ? null : pending.candidates[Number(event.target.value)];
         draw();
@@ -9540,7 +10124,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         void readNext();
       });
     }
-    return {mount(target) { panel = target; draw(); }, stop() { generation++; files = []; pending = null; panel = null; }};
+    return {findFor, mount(target) { panel = target; draw(); }, stop() { generation++; files = []; pending = null; panel = null; }};
   }
   window.ArenaReceiptMatcher = Object.freeze({create, match});
 })();
@@ -9552,6 +10136,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     if(!board.duels.length)return null;
     let panel;
     const matcher=window.ArenaReceiptMatcher.create(board,paint,true);
+    const runner=window.ArenaOneClick.create(board,paint);
     function paint(){
       if(!panel?.isConnected)return;
       const results=panel.querySelector("[data-attack-scores]");
@@ -9571,10 +10156,11 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       }
       results.innerHTML=sections.join("");
     }
-    return {mount(target){
+    return {run:runner.run,mount(target,plan=0){
       panel=target; panel.innerHTML='<div data-attack-queue></div><div data-attack-scores></div>';
       matcher.mount(panel.querySelector("[data-attack-queue]"));paint();
-    },stop(){matcher.stop();panel=null;}};
+      runner.mount(panel.closest("[data-bd-results]"),plan);
+    },stop(){matcher.stop();runner.stop();panel=null;}};
   }
   window.ArenaAttackTrials=Object.freeze({create});
 })();
@@ -9823,7 +10409,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         '<li>Open <b>Atlas · Arena EX-S trials</b> from your browser extensions, then start the page’s <b>🎲 ×10</b> and wait for it to finish. You can repeat after the cooldown. Select <b>Download result</b> in the helper and choose that JSON file here.</li>'+
         '</ol><p>Manual entry below also works on mobile.</p></details>'+
         (manual?'<p class="trt-receipt-summary">This matchup already has a manual total. Clear it below before importing receipts.</p>':
-          '<form class="trt-receipt-form" data-trial-receipt-form><label>Choose receipt JSON<input type="file" accept=".json,application/json" data-trial-receipt-file></label>'+
+          '<div data-duel-folder></div><form class="trt-receipt-form" data-trial-receipt-form><label>Choose receipt JSON<input type="file" accept=".json,application/json" data-trial-receipt-file></label>'+
           '<p class="trt-note">Read on this device. Previously saved batches are skipped.</p>'+review+'</form>')+
         '</section>';
     }
@@ -9873,6 +10459,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
         '<p class="trt-status" data-trial-status role="status">'+safe(message)+'</p>'+
         '<details class="sc-matchups"><summary>How the comparison works</summary><p>Start each batch in the simulator. Enter the completed score here, or import a receipt from Arena EX-S. Saved scores survive a reload in this tab when browser session storage is available.</p><p>Keep lineup order, equipment, settings and defaults for unknown rival builds consistent across runs. If those conditions change, clear the old total and start a fresh batch.</p><p>Ranked options need a result for each rival pairing. The conservative score accounts for sample size and the least favorable rival. Special Arena ranks complete grids by the number of defenses with two favorable matchups, then by the weakest defense’s second-best lower bound. The least favorable lane assignment breaks remaining ties.</p><p><a href="https://arenadoro.app/article/fixed-inputs" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ArenaDoro defaults ↗</a> · <a href="https://nikke-synergy.com/arena-ex-s_en" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Arena EX-S skill coverage ↗</a></p></details></section>';
       matcher?.mount(host.querySelector('[data-auto-tests]'));
+      matcher?.findFor(host.querySelector('[data-duel-folder]'), duel);
     }
     function download(file) {
       const url=URL.createObjectURL(new Blob([file.json],{type:'application/json'}));
@@ -10026,6 +10613,77 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     return {show,detach(){matcher?.stop();detach();}};
   }
   window.ArenaTrialUI=Object.freeze({create});
+})();
+
+// Initiate a native EX-S x10 trial and credit only the selected account matchup.
+(() => {
+  "use strict";
+  const helper = "https://naru-verse.github.io/arena-atlas/arena-atlas-exs-helper.zip";
+  const available = () => document.documentElement.dataset.atlasExsHelper==="1.2";
+  const setup = "Install or reload the Atlas desktop helper in Chrome or Edge, then reload this page.";
+  function button(lane) {
+    return '<p class="bd-run-note">EX-S uses its starter teams, a blank duel or the last Atlas draft. If you have a personal lineup open, save it in EX-S and start a blank duel first. The simulator calculates CP from the builds it uses.</p>'+
+      '<div class="bd-action-row"><button type="button" class="bd-primary" data-bd="run-exs" data-i="'+lane+'">Run 10 fights in Arena EX-S</button></div>'+
+      '<p class="bd-run-state" role="status" aria-live="polite" data-run-lane="'+lane+'"></p>'+
+      '<details class="bd-handoff" data-run-builds hidden><summary>Simulator build settings</summary><ul></ul></details>'+
+      '<details class="bd-handoff"><summary>Simulation settings and desktop helper</summary><p>Arena EX-S opens in a new tab. The helper sets both ordered teams and runs ten 90-second fights. Results show which settings used simulator presets.</p>'+
+      '<p><a href="'+helper+'">Download the Chrome / Edge helper</a>. Extract the ZIP, turn on Developer mode in Extensions, and select Load unpacked. For a downloaded Arena-Atlas HTML, enable Allow access to file URLs. Reload this Atlas tab after installation.</p></details>';
+  }
+  function create(board,refresh) {
+    const active=new Map(), notes=new Map();
+    let cards, selected=0;
+    const idAt=(plan,lane)=>board.attackOptions[plan]?.ids[lane];
+    function paint() {
+      if (!cards?.isConnected) return;
+      for (const host of cards.querySelectorAll("[data-run-lane]")) {
+        const lane=Number(host.dataset.runLane), id=idAt(selected,lane);
+        const state=active.get(id), stats=id && board.get(id,"synergy-ex-s");
+        const b=host.parentElement.querySelector('[data-bd="run-exs"]');
+        if (b) b.disabled=!!state;
+        const warnings=stats?.warnings || [];
+        const totals=warnings.filter(w=>/^(?:DEF|ATK) simulated CP\b/.test(w));
+        const build=host.parentElement.querySelector("[data-run-builds]");
+        if(build) {
+          build.hidden=!warnings.length;
+          build.querySelector("ul").replaceChildren(...warnings.map(w=>{const li=document.createElement("li");li.textContent=w;return li;}));
+        }
+        const last=stats ? "Arena EX-S recorded "+stats.losses+" attacking wins and "+stats.wins+
+          " defending wins across "+stats.games+" fights. "+totals.join(" ") : "";
+        host.textContent=[state?.message || notes.get(id) || (!available() && !stats ? "One-time setup: Atlas desktop helper for Chrome or Edge." : ""),last].filter(Boolean).join(" ");
+      }
+    }
+    function run(plan,lane,button) {
+      const id=idAt(plan,lane), duel=board.duels.find(d=>d.id===id);
+      if (!duel || active.has(id)) return;
+      const grant=button.dataset.atlasGrant;
+      delete button.dataset.atlasGrant;
+      if (!available() || !grant) { notes.set(id,setup); paint(); return; }
+      const state={message:"Sending this matchup to Arena EX-S."};
+      active.set(id,state);notes.delete(id);
+      function finish(message) {
+        clearTimeout(timeout);
+        window.removeEventListener("atlas-exs-update",receive);
+        active.delete(id);notes.set(id,message);refresh();paint();
+      }
+      function receive(event) {
+        let update;try{update=JSON.parse(event.detail);}catch{return;}
+        if(update.id!==grant)return;
+        if(update.type==="progress"){state.message=String(update.message).slice(0,320);paint();return;}
+        if(update.type==="failed"){finish(String(update.message).slice(0,450));return;}
+        if(update.type!=="done")return;
+        const warnings=Array.isArray(update.assumptions)?update.assumptions.filter(v=>typeof v==="string").slice(0,100):[];
+        warnings.sort((a,b)=>Number(/^(?:DEF|ATK) simulated CP\b/.test(b))-Number(/^(?:DEF|ATK) simulated CP\b/.test(a)));
+        const saved=board.importReceipt(id,update.receipt,"synergy-ex-s",warnings);
+        finish(saved.ok ? (saved.added ? "Simulation complete." : "This batch was already recorded.") : saved.error);
+      }
+      const timeout=setTimeout(()=>finish("The simulator did not return a result in time. Check its tab before retrying."),15*60000);
+      window.addEventListener("atlas-exs-update",receive);
+      paint();
+      window.dispatchEvent(new CustomEvent("atlas-exs-run",{detail:JSON.stringify({id:grant,packet:duel.handoff.packet})}));
+    }
+    return {run,mount(element,plan){cards=element;selected=plan;paint();},stop(){cards=null;}};
+  }
+  window.ArenaOneClick=Object.freeze({button,create});
 })();
 
 </script><script>
@@ -10473,7 +11131,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const packet = handoffData(lane, index);
       if (!packet?.ready) return '';
       const providers = Object.entries(packet.providers || {}).filter(([, v]) => v?.url);
-      return `<details class="bd-handoff"><summary>Test in a simulator</summary><p>Copy these two lineups, then open a simulator to run the fight. Review the build values when you enter them.</p><div class="bd-action-row">${button('copy-packet', 'Copy matchup', `data-i="${i}"`)}${packet.arenaDoroStudy ? button('download-study', icon('download') + ' ArenaDoro study (.json)', `data-i="${i}"`) : ''}${providers.map(([key, v]) => external(v.url, v.name || v.label || (key === 'arenaDoro' ? 'Arena Doro' : key === 'arenaEX' ? 'Arena EX' : key))).join('')}</div>${packet.arenaDoroStudy ? `<p>${esc(packet.arenaDoroStudy.note)}</p>` : ''}${packet.providers?.nikkeHub?.prefillUrl ? `<p>${external(packet.providers.nikkeHub.prefillUrl, packet.providers.nikkeHub.prefillLabel)}<br>${esc(packet.providers.nikkeHub.prefillNote)}</p>` : ''}<details><summary>Preview matchup</summary><pre>${esc(packet.text)}</pre></details></details>`;
+      return window.ArenaOneClick.button(i) + `<details class="bd-handoff"><summary>Other simulator tools</summary><p>Copy these two lineups, then open a simulator to run the fight. Review the build values when you enter them.</p><div class="bd-action-row">${button('copy-packet', 'Copy matchup', `data-i="${i}"`)}${packet.arenaDoroStudy ? button('download-study', icon('download') + ' ArenaDoro study (.json)', `data-i="${i}"`) : ''}${providers.map(([key, v]) => external(v.url, v.name || v.label || (key === 'arenaDoro' ? 'Arena Doro' : key === 'arenaEX' ? 'Arena EX' : key))).join('')}</div>${packet.arenaDoroStudy ? `<p>${esc(packet.arenaDoroStudy.note)}</p>` : ''}${packet.providers?.nikkeHub?.prefillUrl ? `<p>${external(packet.providers.nikkeHub.prefillUrl, packet.providers.nikkeHub.prefillLabel)}<br>${esc(packet.providers.nikkeHub.prefillNote)}</p>` : ''}<details><summary>Preview matchup</summary><pre>${esc(packet.text)}</pre></details></details>`;
     }
     function results() {
       if (!attempts.length) return '';
@@ -10496,7 +11154,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
           const packets=attempts.map(plan=>plan.lanes.map((lane,i)=>lane.lineup ? handoffData(lane,lane.enemyIndex??i) : null));
           attackTrials=window.ArenaAttackTrials.create(draft.mode,packets);lastAttempts=attempts;
         }
-        attackTrials?.mount(trialHost);
+        attackTrials?.mount(trialHost,resultIndex);
       }
       if (frame) {
         const cpPreview = host.querySelector('[data-cp-preview]');
@@ -11041,6 +11699,10 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
       const a = el.dataset.bd,
         p = Number(el.dataset.p),
         i = Number(el.dataset.i);
+      if (a === 'run-exs') {
+        attackTrials?.run(resultIndex,i,el);
+        return;
+      }
       if (a === 'mode') {
         changeMode(el.dataset.mode);
         return;
@@ -13212,7 +13874,7 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     return '<section class="df-priorities" aria-labelledby="df-priorities-title"><h2 id="df-priorities-title">Defense priorities</h2>' +
       '<div class="df-priority-fields"><div class="df-priority-field"><label for="df-priority-focus">Team focus</label>' +
       '<select id="df-priority-focus" aria-describedby="df-focus-help">' + choices + '</select><small id="df-focus-help">' +
-      selected[2] + '</small></div>' + allocation + cp + '</div></section>';
+      selected[2] + '</small></div>' + allocation + cp + '</div><button type="button" class="df-link" data-action="research">Explore Arena studies</button></section>';
   }
   function rosterButtons() {
     const tabs = [...(offline() ? [] : [["profile", "link", "BlaBlaLink"]]), ["file", "upload", "Import file"], ["paste", "roster", "Paste data"], ["manual", "plus", "Add manually"]];
@@ -13393,11 +14055,16 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
   }
   function priorityNotes(team) {
     const reasons = team?.priorityReasons || [];
-    if (!reasons.length) return "";
+    const ids = (team?.lineup || []).map(id => id.replace(/-favorite-item$/, ""));
+    const studies = (window.ARENA_COMMUNITY_RESEARCH?.studies || []).filter(study =>
+      study.hint && (study.first === ids[0] && !!study.first || study.match?.some(group => group.every(id => ids.includes(id)))));
+    const related = studies.length ? '<details class="df-priority-reasons"><summary>Studies for these Nikkes</summary><ul>' +
+      studies.map(study => '<li>' + html(study.hint) + ' ' + webLink(study.url, study.author) + '</li>').join("") + '</ul></details>' : "";
+    if (!reasons.length) return related;
     const source = team.seasonSource;
     return '<details class="df-priority-reasons"><summary>Why this fits your priorities</summary><ul>' +
       reasons.map(reason => '<li>' + html(reason) + '</li>').join("") + '</ul>' +
-      (source?.url ? webLink(source.url, source.label || "Open season record") : "") + '</details>';
+      (source?.url ? webLink(source.url, source.label || "Open season record") : "") + '</details>' + related;
   }
   function teamCard(team, index) {
     const squad = state.plan.requested > 1 ? "Squad " + (index + 1) : "Defense";
@@ -14125,15 +14792,24 @@ window.ARENA_ATTACK_OBSERVATIONS = {"season":42,"asOf":"2026-12-01","scope":{"ar
     const groups=[["Gauge & simulation",["ex","doro","sy","synraw","dorot","exs","updates","guide","top","doroexamples","dsky"]],["Teams & tournament evidence",["season","match","tier","world","enikk","hist","gg","ker","replay","gdeath","mar","ice","early"]],["Worldwide communities",["tw","cn","kr","discord"]],["Kits, releases & artwork",["pry","sb","swh","sky","sakura","lap","egg","off","por","nikk","noise"]]];
     const community=window.ARENA_COMMUNITY_RESEARCH;
     const notes=Array.isArray(community)?community:community?.entries||[];
-    const communityNotes=notes.length?fold("What players check before trusting a team",notes.map(v=>fold(v.topic,`<p>${e(v.detail)}</p><a class="source-link" href="${e(v.url)}" target="_blank" rel="noopener">${ico("link")}${e(v.name)} · ${e(v.region)}</a>`)).join(""),researchOnly):"";
+    const studyGroups = new Map();
+    for (const study of community?.studies || []) {
+      if (!studyGroups.has(study.group)) studyGroups.set(study.group, []);
+      studyGroups.get(study.group).push(study);
+    }
+    const sourceAnchor = (url, label) => `<a class="source-link" href="${e(url)}" target="_blank" rel="noopener noreferrer">${ico("link")}${e(label)}</a>`;
+    const studies = [...studyGroups].map(([group, entries], index) => fold(group, entries.map(study =>
+      fold(study.title, `<p>${e(study.detail)}</p><p>${e(study.language)} · ${e(study.date)}</p><div class="dialog-actions">${sourceAnchor(study.url, study.author)}${study.creator ? sourceAnchor(study.creator, "Creator profile") : ""}${study.companion ? sourceAnchor(study.companion[1], study.companion[0]) : ""}</div>`)
+    ).join(""), researchOnly && index === 0)).join("");
+    const communityNotes=notes.length?fold("What players check before trusting a team",notes.map(v=>fold(v.topic,`<p>${e(v.detail)}</p><a class="source-link" href="${e(v.url)}" target="_blank" rel="noopener">${ico("link")}${e(v.name)} · ${e(v.region)}</a>`)).join(""),false):"";
     const discordNotes=community?.discord?fold("NIKKE Discord communities",`<p>${e(community.scope)}</p><div class="source-list">${community.discord.map(v=>`<a href="${e(v.url)}" target="_blank" rel="noopener">${ico("link")}${e(v.name)}</a>`).join("")}</div>`):"";
     if(researchOnly){
-      showModal(`${detailHead("Community research","How to read a PvP claim","Find the assumptions behind a win rate, a replay or a burst estimate.")}${communityNotes}${discordNotes}`,"research");
+      showModal(`${detailHead("Community research","Arena studies","Team examples, battle observations and timing checks from Arena players and researchers.")}${studies}${communityNotes}${discordNotes}`,"research");
       return;
     }
     const listed=new Set(groups.flatMap(([,ids])=>ids));const extra=Object.keys(d.sources).filter(k=>!listed.has(k));if(extra.length)groups.push(["Additional team and artwork sources",extra]);
     const sourceList=ids=>`<div class="source-list">${ids.map(k=>link(k,null,"")).join("")}</div>`;
-    showModal(`${detailHead("Credits & research","Sources","Defense and community research · 1 December 2026.")}${communityNotes}${discordNotes}${groups.map(([name,ids],i)=>fold(name,sourceList(ids),i===0)).join("")}${fold("How to read this research",`<p>${e(d.methodology.gauge)}</p><p>${e(d.methodology.study)}</p><p>Discord member-only discussions were unavailable. Public creator reports and tournament replays are credited individually.</p>`)}<div class="article-section"><h3>Artwork</h3><p>Character and Harmony Cube artwork belongs to SHIFT UP and the respective rights holders. Cube icons are sourced from <a class="source-link" href="https://github.com/Kurumi-cn/nikke-photos" target="_blank" rel="noopener">NIKKE Photos</a>. The cover features Scarlet: Goddeath.</p><a href="https://www.youtube.com/watch?v=LEITBOG-geg" target="_blank" rel="noopener" class="source-link">${ico("play")}Official character trailer</a></div>`,"sources")
+    showModal(`${detailHead("Credits & research","Sources","Defense and community research · "+(community?.reviewed || ""))}${studies}${communityNotes}${discordNotes}${groups.map(([name,ids],i)=>fold(name,sourceList(ids),i===0)).join("")}${fold("How to read this research",`<p>${e(d.methodology.gauge)}</p><p>${e(d.methodology.study)}</p><p>Discord member-only discussions were unavailable. Public creator reports and tournament replays are credited individually.</p>`)}<div class="article-section"><h3>Artwork</h3><p>Character and Harmony Cube artwork belongs to SHIFT UP and the respective rights holders. Cube icons are sourced from <a class="source-link" href="https://github.com/Kurumi-cn/nikke-photos" target="_blank" rel="noopener">NIKKE Photos</a>. The cover features Scarlet: Goddeath.</p><a href="https://www.youtube.com/watch?v=LEITBOG-geg" target="_blank" rel="noopener" class="source-link">${ico("play")}Official character trailer</a></div>`,"sources")
   }
   function showStudy(id){const row=d.matches.find(v=>v.id===id)||d.matches[0];if(!row)return;const family=familyForLineup(row.lineup);
     const cats=[["win","Favorable at baseline","good"],["build","Win with adjusted build","good"],["even","Mixed results",""],["hard","Difficult matchup","bad"],["never","Hardest group tested","bad"]];
